@@ -1,4 +1,3 @@
-import { FrameClock } from "./frameclock"
 // Chris Torrence, 2022
 import { passAudioReset, passClickSpeaker, passMachineState, passSoftSwitchDescriptions, passTxCommData, passWorkerOperationResult } from "./worker2main"
 import { setCpuPcGetter } from "./cpu_pc"
@@ -9,7 +8,6 @@ import { sanitizeSlotConfig } from "../common/slot_options"
 import { iigsSlotRegisterFor } from "../common/iigs_slots"
 import { resetFloppyDrives, doPauseDrive, getHardDriveState } from "./devices/drivestate"
 import { iigsEnsoniq } from "./devices/iigs_ensoniq"
-import { passEnsoniqSound } from "./worker2main"
 // import { slot_omni } from "./roms/slot_omni_cx00"
 import { SWITCHES, overrideSoftSwitch, resetSoftSwitches, setVideo7Override,
   restoreSoftSwitches, getSoftSwitchDescriptions, 
@@ -31,10 +29,6 @@ import { memory, memGet, getTextPage, getHires, memoryReset,
   getShrLinePalettes,
   getBorderDisplay,
   isIigsShrFrameActive,
-  captureShrLineStart,
-  captureShrLinePalettePair,
-  captureShrLinePixels,
-  beginShrFrame,
   resetShrBeamFrame,
   memSet,
   exportMemoryToHiresLine,
@@ -55,35 +49,18 @@ import { memory, memGet, getTextPage, getHires, memoryReset,
   memGet24,
   memSet24,
   gsROM,
-  iigsSignalVbl,
-  iigsSignalQuarterSecond,
-  iigsSignalOneSecond,
-  iigsSignalScanline,
-  iigsShrScanlineAtBeam,
-  iigsInterruptPending,
-  iigsIrqLevelChanged,
-  iigsIrqMarkDirty,
   iigsInitInterrupts,
   iigsClearInterrupts,
 
-  iigsFloppyHasMedia,
-  iigsGetIwmDriveSelect,
-  iigsGetIwmEnable35,
-  iigsGetIwmMotorOn,
-  iigs35FloppyHasMedia,
-  iigsEnblHoldoverPending,
-  iigsRetireEnblHoldover,
   setIigsSlotRegister,
   setIigsRomVersion,
   isIigsRom03,
-  iigsSlot5TransferActive,
-  IIGS_28_CYCLES_PER_REFRESH,
   setIigs35MediaTurboForTesting,
   setIigsSccPrinterSink,
   iigsRegisters} from "./memory"
-import { setButtonState, handleGamepads, setJoystickClockSource, setJoystickCyclesPerRefresh } from "./devices/joystick"
+import { setButtonState, setJoystickClockSource, setJoystickCyclesPerRefresh } from "./devices/joystick"
 import { handleGameSetup } from "./games/game_mappings"
-import { breakpointMap, clearInterrupts, doSetBreakpointSkipOnce, doSetMemoryWriteWatchpoint as setCpuMemoryWriteWatchpoint, resetCycleCountCallbacks, processCycleCountCallbacks, setStepOut, getHeatMapCPU, getHeatMapCPUMax, resetHeatMapCPU } from "./cpu6502"
+import { breakpointMap, clearInterrupts, doSetBreakpointSkipOnce, doSetMemoryWriteWatchpoint as setCpuMemoryWriteWatchpoint, resetCycleCountCallbacks, setStepOut, getHeatMapCPU, getHeatMapCPUMax, resetHeatMapCPU } from "./cpu6502"
 import { ICPU } from "./icpu"
 import { CPU6502Wrapper } from "./cpu6502_wrapper"
 import { CPU65816 } from "./cpu65816"
@@ -98,12 +75,10 @@ import { videoTerm, enableVideoTerm, disableVideoTerm } from "./devices/videoter
 import { vidhd } from "./devices/vidhd"
 import { enableMockingboard, resetMockingboard } from "./devices/mockingboard"
 import { clearSlotCardStateHandlers } from "./devices/slot_card_state"
-import { resetMouse, onMouseVBL, iigsMouseStep } from "./devices/mouse"
-import { enableDiskDrive, enableDiskDrive35, iwmResetTiming, matchGsLoaderDelayLoop, processFloppyMotorTimeout, setIigs35TimerScale } from "./devices/diskdata"
-import { advanceKeySequence, interruptKeySequence, pollKeyboardRepeat, sendPastedText } from "./devices/keyboard"
+import { resetMouse, onMouseVBL } from "./devices/mouse"
+import { enableDiskDrive, enableDiskDrive35, iwmResetTiming, setIigs35TimerScale } from "./devices/diskdata"
+import { interruptKeySequence, sendPastedText } from "./devices/keyboard"
 import {
-  advanceConditionalInputSequence,
-  checkConditionalInputStop,
   finishConditionalInputSequence,
   requestConditionalInputTermination,
 } from "./conditional_input"
@@ -112,538 +87,122 @@ import { resetNativeHardDrive } from "./devices/harddrivenative"
 import { parseAssembly } from "./utility/assembler"
 import { code } from "../common/assemblycode"
 import { clearTracelog, getTracelog, updateTrace } from "./tracelog"
-import { compareSessionMemory, createSessionSnapshot, doSnapshot, fixSaveStates, getGoBackwardIndex, getGoForwardIndex, getTempStateIndex, getTimeTravelThumbnails, restoreSessionSnapshot } from "./save_restore_worker"
+import { compareSessionMemory, createSessionSnapshot, fixSaveStates, getGoBackwardIndex, getGoForwardIndex, getTempStateIndex, getTimeTravelThumbnails, restoreSessionSnapshot } from "./save_restore_worker"
 import { SoftCard } from "./devices/softcard"
 import { setSlotIOCallback } from "./memory"
 import { hasHardDriveMounted } from "./devices/drivestate"
 import { findMemory, getMemoryView, resolveMemoryRangeRequest } from "./memory_view"
 import { iigsADB } from "./iigs_adb"
 import { iigsClock } from "./iigs_clock"
+import { setEnsoniqMachineView } from "./motherboard_ensoniq"
+import { isGsDiskLoadAccelerationEnabled, setGsLoadMachineView } from "./motherboard_gs_load"
 
-let speedMode = 0
-// True once the UI or a test has chosen a speed. The IIgs defaults to 2.8 MHz
-// (hardware fast mode) only while nobody has picked one: the 3.5" driver
-// cannot clock 500 kbit/s media at a 1.02 MHz budget.
-let speedModeExplicit = false
-let iigsQuarterSecCounter = 0
-let iigsOneSecCounter = 0
-// Debug-only: count VBL interrupts so the browser can verify the 60 Hz rate.
-let iigsVblCount = 0
-export const getIigsVblCount = () => iigsVblCount
-export const resetIigsVblCount = () => { iigsVblCount = 0 }
-// $C036 reset value: bit 7 set = fast. gssquared resets the IIgs MMU to fast
-// mode, and the ROM keeps it there while its slot-5 3.5" driver runs. The
-// emulated clock has to agree with what the guest reads, or software that
-// relies on fast mode (the disk driver needs ~45 CPU cycles per byte at
-// 500 kbit/s) is silently throttled while $C036 reports fast.
-export let iigsSpeedRegister = 0x80
-export const setIigsSpeedRegister = (v: number) => { iigsSpeedRegister = v }
-// $C036 bit 7 = fast (1) / slow (0). gssquared's physical clock model forces
-// the slow pin to 1.024 MHz regardless of UI speed, but this emulator treats
-// the Settings speed preference as authoritative: a classic title that drops
-// the CPU clock for copy-protected disk I/O runs at the rate the user asked for
-// instead of collapsing to 1 MHz. The bit still gates the speed-shadow latch.
-export const isIigsSlowMode = () => !(iigsSpeedRegister & 0x80)
-// The video scanner runs off the fixed 14 MHz master clock. The Settings speed
-// preference decides how many CPU cycles fit into one refresh. The ROM's
-// interrupt manager toggles $C036 on every interrupt entry and exit, so deriving
-// the frame phase from `cycleCount % frameCycles` let a divisor change step the
-// beam backwards: $C02E/$C02F could then never present the scanline a game waits
-// for (the `LDA $C02E / CMP #$E8 / BNE -6` spin of section 52), and the DOC
-// catch-up and mouse-stepper anchors inherited the jump. `iigsVideoClock`
-// accumulates machine time in refresh-relative units. The host speed preference
-// is authoritative, so a guest slow-mode toggle no longer rescales a CPU cycle.
-// gssquared does the same by anchoring its scanner to the 14M rail.
-let iigsVideoClock = 0
-// The video scanner itself, anchored to the 14 MHz master clock exactly like
-// gssquared's `VideoScannerII` (65 video cycles per line, 262 lines per
-// refresh). $C02E and $C02F are two views of ONE scan index there, so they can
-// never disagree about where the beam is. Our counters used to be rederived per
-// read from the CPU-cycle frame: the vertical rows used the VBL length while
-// the horizontal counter used the visible-line length (178.0 vs 178.5 video
-// cycles at 2.8 MHz), so their phases drifted and at a VBL row start the
-// horizontal counter sat nearly a whole line behind. Software that beam-races
-// - waits for `$C02E == $F0`, then reads $C02F and branches on the result -
-// needs a consistent line start, and this is that consistent index.
-export const VIDEO_CYCLES_PER_LINE = 65
-export const VIDEO_CYCLES_PER_FRAME = VIDEO_CYCLES_PER_LINE * 262 // 17030, one NTSC refresh
-// The VBL rows (192-261) open our refresh, exactly 70 scanlines long.
-export const VBL_VIDEO_CYCLES = VIDEO_CYCLES_PER_LINE * 70
-// The VGC fetches an SHR scanline in three passes (gssquared VideoScannerIIgs):
-// the SCB at hc 6, the 16 palette words as four-byte pairs across hc 7..14, and
-// the pixels from hc 25 on. The capture below follows that schedule instead of
-// sampling the whole line at one instant: a 3200-colour program rewrites a
-// band's palette table while the beam is inside the field, so a sample taken at
-// the end of the fetch window still reads entries the real VGC had already
-// latched (and pixels a whole pass early), which showed DreamGrafix's 3200
-// pictures with wrong-coloured bands at 14.3 MHz.
-export const SHR_SCB_FETCH_VIDEO_CYCLES = 6
-// One entry per fetch pass: SCB first, then palette pairs 0..7 (hc 7..14), then
-// the pixel bytes at hc 25. The pass number indexes this table.
-export const SHR_FETCH_PASS_HC = [6, 7, 8, 9, 10, 11, 12, 13, 14, 25] as const
-let iigsBeamPos = 0 // video cycles into the current refresh, 0 <= pos < 17030
-let iigsBeamFrames = 0 // refreshes the beam has finished (frame numbering)
-export const getIigsBeamPos = () => iigsBeamPos
-export const getIigsBeamFrameCount = () => iigsBeamFrames
-// How many CPU cycles fit in one refresh: the effective clock. $C036 bit 7 = 0
-// asks for the machine's 1.020484 MHz slow clock, which gssquared implements as
-// "1 CPU cycle == 1 video cycle" (MMU_IIgs::set_slow_mode: value & 0x80 ? fast :
-// slow), so a slow refresh is exactly the scanner's 17030 video cycles. Bit 7 =
-// 1 (and the power-on default on ROM 03) runs the fast clock, whose rate comes
-// from the Settings speed preference. Every real-time <-> CPU-cycle conversion
-// must use this function, not cpuCyclesPerRefresh: the IWM bit cell, the ADB
-// repeat cadence and the DOC block cadence all have to follow the clock the
-// guest actually selected, or the media outruns the CPU during a 1 MHz phase.
-export const getIigsCpuCyclesPerRefresh = () =>
-  isGSMachine(machineName) && isIigsSlowMode() ? VIDEO_CYCLES_PER_FRAME : cpuCyclesPerRefresh
+import {
+  getIigsCpuCyclesPerRefresh,
+  getSpeedMode,
+  isIigsSlowMode,
+  setIigsMachineView,
+  setIigsSpeedRegister,
+  setSpeedModeDefault,
+  setSpeedModeState,
+  VIDEO_CYCLES_PER_FRAME,
+} from "./motherboard_iigs"
+import {
+  doAdvance6502Timer,
+  getCpuSpeed,
+  getIigsBeamFrameCount,
+  getIigsBeamPos,
+  resetIigsVideoClock,
+  resetRefreshCounter,
+  setCpuSpeed,
+} from "./motherboard_run"
+export {
+  attachAudioClockPort,
+  getIigsBeamFrameCount,
+  getIigsBeamPos,
+  getIigsVideoClock,
+  getLastShrFrameForTesting,
+  gsSlot5TurboFrameCountForTesting,
+  iigsRefreshCatchUpPlan,
+  resetCpuSpeedForTesting,
+  resetGsSlot5TurboForTesting,
+  resetIigsVideoClock,
+  resetRefreshCounter,
+  setGsSlot5TurboPacerForTesting,
+  setIigsBeamPosForTesting,
+  setIigsVideoClockForTesting,
+} from "./motherboard_run"
+export {
+  getIigsCpuCyclesPerRefresh,
+  iigsSpeedRegister,
+  getIigsVblCount,
+  resetIigsVblCount,
+  isIigsSlowMode,
+  setIigsSpeedRegister,
+  SHR_FETCH_PASS_HC,
+  SHR_SCB_FETCH_VIDEO_CYCLES,
+  VBL_VIDEO_CYCLES,
+  VIDEO_CYCLES_PER_FRAME,
+  VIDEO_CYCLES_PER_LINE,
+} from "./motherboard_iigs"
+export { ensoniqCatchUp, ensoniqRebaseAfterRateChange } from "./motherboard_ensoniq"
+export {
+  gsAztecDelayCycleCountForTesting,
+  gsAztecDelaySkipCountForTesting,
+  resetGsAztecDelaySkipCountForTesting,
+  gsSlot5EnblReleaseCountForTesting,
+  resetGsSlot5EnblReleaseCountForTesting,
+  gsSlot5SettleSkipCountForTesting,
+  resetGsSlot5SettleSkipCountForTesting,
+  setGsDiskLoadAccelerationForTesting,
+} from "./motherboard_gs_load"
 
-// ---- Ensoniq DOC catch-up state ----
-// This lives at module scope on purpose. The run loop (doAdvance6502) is entered
-// once per refresh, but the DOC's sample clock is anchored to machine time, not
-// to the loop call: its refresh phase, its cursor inside the current refresh's
-// output block and that block's length must persist between calls. They used to
-// be declared inside doAdvance6502, so every call started with `refreshId = -1`
-// and immediately re-ran the rollover: it generated a look-ahead block at the
-// end of the call, then threw it away at the start of the next, advancing the
-// DOC march ~1.5 refreshes per refresh. Posted audio stayed 1x (439 frames per
-// block), so SenseiPlay's NTP player ran its timer oscillator at ~76 Hz instead
-// of 50 Hz Ã¢â‚¬â€ everything 1.5x too fast with correct pitch.
-let ensoniqRefreshId = -1
-// Total DOC frames generated for the current refresh block. A rate change
-// ($E1 write) starts a new segment at this cursor, so the block is posted as a
-// sequence of rate-labelled segments rather than relabelled at the wrong rate.
-let ensoniqOutCursor = 0
-// DOC frames at the start of the current rate segment, plus the refresh
-// fraction at which that segment began. `rate` is frames per DOC second.
-interface DocRateSegment {
-  startCursor: number
-  endCursor: number
-  rate: number
-}
-interface DocActiveSegment {
-  startCursor: number
-  startFraction: number
-  rate: number
-}
-let ensoniqSegments: DocRateSegment[] = []
-let ensoniqActiveSegment: DocActiveSegment | null = null
-let ensoniqScratch = new Int16Array(2048 * 2)
-// Catch-up may be entered recursively from a DOC access made inside a halt IRQ
-// callback (that callback may program registers from the run loop's generate
-// call). Guard it, and defer an $E1 rate re-base until generation finishes.
-let ensoniqCatchUpBusy = false
-let ensoniqRebasePending = false
-// Beam position (video cycles into the refresh) of the last periodic DOC
-// catch-up. The DOC's sample clock is the 14 MHz beam, so one catch-up per a
-// few video cycles is the same march as one per instruction: a video cycle is
-// ~1 us, and a single 44.1 kHz sample spans ~23 of them. See ensoniqCatchUp.
-let ensoniqCatchUpBeam = -1
-const ENSONIQ_CATCHUP_BEAM_STEP = 16
 
-export const getIigsVideoClock = () => iigsVideoClock
-// Test-only readback of the SHR captured-row boundary. Production code only
-// compares it inside doAdvance6502; a speed-mode switch must leave it at frame
-// 0 so the next timer callback does not fake a mid-refresh beginShrFrame().
-export const getLastShrFrameForTesting = () => lastShrFrame
+
 // Settings speed rate: the fast-clock cycles per refresh. The effective clock is
 // getIigsCpuCyclesPerRefresh() instead; tests that pin the Settings rate use this.
 export const getIigsFrameUnits = () => cpuCyclesPerRefresh
-// Last refresh boundary at which the captured SHR rows were cleared. This is
-// machine state, not per-call state: doAdvance6502 is entered once per timer
-// callback, and a callback can run while the machine is already *inside* the
-// new refresh. Declaring it in the run loop made every invocation start with
-// lastShrFrame = -1 and therefore call beginShrFrame immediately, mid-refresh;
-// that cleared the row-captured flags while the beam had already passed them,
-// so a sprite draw landing behind the beam was no longer folded into the
-// displayed picture. The symptom is a missing/partial top-row character or a
-// flickering aircraft under heavy timer jitter. Keep it at module scope and
-// reset it only when the machine's video clock (and frame numbering) resets.
-let lastShrFrame = -1
-// Last refresh at which the per-frame IIgs devices ran: the ADB micro-controller
-// (keyboard auto-repeat) and the mouse stepper. Like lastShrFrame this is machine
-// state, not per-call state: doAdvance6502 is entered once per timer callback,
-// and while the 65816 waits in WAI (an idle prompt, the Finder's event loop) a
-// call returns after part of a refresh, so two or three calls can fall inside one
-// emulated frame. A per-call sentinel then ticked the micro-controller more than
-// once per frame and halved the ADB repeat delay: the ROM's configured 45-frame
-// delay fired after ~21 frames (0.36 s instead of 0.75 s) and the configured
-// 4-frame rate repeated every 2 frames, so a short key hold produced extra
-// characters. The ADB micro is a 60 Hz device; one tick per emulated frame is the
-// contract (gssquared ADB_Micro::frame_handler).
-let lastIigsFrameTick = -1
-// A speed-mode switch resets the video clock without clearing the SHR display:
-// the beam-captured rows are still the last ones the guest painted, and a late
-// top-row sprite store arriving after the switch should still fold into them.
-// A reset at boot calls resetShrBeamFrame() for the picture itself, so there
-// -1 (no boundary yet) is correct; the speed switch keeps frame 0 as current.
-export const resetIigsVideoClock = (preserveShrFrame = false) => {
-  iigsVideoClock = 0
-  iigsBeamPos = 0
-  iigsBeamFrames = 0
-  lastShrFrame = preserveShrFrame ? 0 : -1
-  // Frame numbering restarts with the clock, so the next run-loop call must tick
-  // the per-frame devices again even if it lands inside refresh 0.
-  lastIigsFrameTick = -1
-  // The DOC catch-up is phased against this clock, so its anchor has to restart
-  // with it (boot, Ctrl-Reset and speed-mode changes all reset the clock).
-  ensoniqRefreshId = -1
-  ensoniqOutCursor = 0
-  ensoniqSegments = []
-  ensoniqActiveSegment = null
-  ensoniqScratch.fill(0)
-  ensoniqCatchUpBusy = false
-  ensoniqRebasePending = false
-  ensoniqCatchUpBeam = -1
-}
-// $C02E/$C02F are a pure function of the beam position inside a refresh, so
-// pinning the frame layout the CPU sees means being able to place the beam at a
-// chosen position in a refresh. The setter takes the clock's CPU-cycle units and
-// maps them onto the scan index, so existing tests keep their geometry.
-export const setIigsVideoClockForTesting = (value: number) => {
-  iigsVideoClock = value
-  const units = Math.max(1, cpuCyclesPerRefresh)
-  const inFrame = ((value % units) + units) % units
-  iigsBeamPos = (inFrame * VIDEO_CYCLES_PER_FRAME / units) % VIDEO_CYCLES_PER_FRAME
-  // The refresh id has to follow the clock too: the DOC's catch-up state keys on
-  // the finished-refresh count, and a suite that jumps the clock to a boundary
-  // must look like a finished refresh, not a rewind inside the same one.
-  iigsBeamFrames = Math.floor(value / units)
-}
-// Test-only: place the scanner at an exact video cycle inside the refresh, so a
-// suite can walk the 262 rows the counters report without running the machine.
-export const setIigsBeamPosForTesting = (value: number) => { iigsBeamPos = value }
-let cpuSpeed = 0
 export let isDebugging = false
 let appMode = "default"
 let showDebugTab = false
 let refreshTime = 16.6881 // = 17030 / 1020.488
 let cpuCyclesPerRefresh = 17030
 export const getCpuCyclesPerRefresh = () => cpuCyclesPerRefresh
+export const getRefreshTime = () => refreshTime
+export const getCyclesToRun = () => cyclesToRun
+export const getCycleToRunStart = () => cycleToRunStart
+export const setCyclesToRunValue = (cycles: number) => { cyclesToRun = cycles }
+export const getPendingRunModeOperation = () => pendingRunModeOperation
+export const setPendingRunModeOperation = (operationId: number | undefined) => { pendingRunModeOperation = operationId }
+export const getAutoSnapshot = () => autoSnapshot
+export const getAutoSnapshotThreshold = () => autoSnapshotThreshold
+export const getCyclesSinceLastSnapshot = () => cyclesSinceLastSnapshot
+export const setCyclesSinceLastSnapshot = (cycles: number) => { cyclesSinceLastSnapshot = cycles }
+export const getTakeSnapshot = () => takeSnapshot
+export const setTakeSnapshot = (snapshot: boolean) => { takeSnapshot = snapshot }
+export const getTraceCallback = () => tracing ? updateTrace : null
 
-// ---- GS-only 5.25" loader delay acceleration ----
-// The decoded Aztec WOZ sectors contain a disk-resident copy-protection timer
-// ($BD9E..$BDAA, called from the $BD00 loader). DOS 3.3 RWTS carries the same
-// 13-byte loop: boot1 runs it at $3D9E while it still lives in $3600-$3FFF, and
-// at $BD9E once RWTS has relocated itself into the $B900-$BDxx image. The IIgs
-// executes it (21 entries, ~57% of a DOS 3.3 boot's CPU cycles); the classic
-// path never enters it, so the same disk load takes roughly five times as long
-// on the IIgs at 1.024 MHz or 2.8 MHz. The loop only burns CPU cycles: it
-// touches no I/O and leaves $46/$47 at zero for the caller's continuation
-// ($BDAB for Aztec and DOS RWTS). Fast-forward exactly those cycles, with the
-// machine clock and video/DOC timeline advanced, so the disk keeps its
-// elapsed-time position and the guest resumes with the counters already
-// wrapped. The 13-byte signature lives in diskdata.ts next to the IWM read path
-// and is checked against live RAM, so *every* copy of the loop is recognised;
-// the motor + mounted 5.25" media check limits this to a real GS load. Classic
-// optimalTiming, bitTiming and getNextByte are untouched. Test suites run
-// disabled by default; the permanent regression enables this explicitly.
-const nodeProcess = (globalThis as {
-  process?: { env?: Record<string, string | undefined> }
-}).process
-const isJestWorker = !!nodeProcess?.env?.JEST_WORKER_ID
-let gsDiskLoadAccelerationEnabled = !isJestWorker
-// Low byte shared by every copy of the loop; the full match runs on a hit, so
-// the run loop only pays one array lookup for an unrelated PC.
-const GS_LOADER_DELAY_PC_LOW = 0x9E
-let gsLoaderDelayResumePc = 0
+// Machine view for the split-out IIgs clock module: it needs the current
+// machine name and Settings frame budget, but must not import this module back.
+setIigsMachineView({
+  isGS: () => isGSMachine(machineName),
+  cyclesPerRefresh: () => cpuCyclesPerRefresh,
+})
 
-// Total delay-loop cycles for starting counters x ($46) and y ($47), derived
-// from the measured instruction timings:
-//  - normal outer iteration (INC $46 only) 99 cycles
-//  - outer iteration where INC $46 wraps and INC $47 is still non-zero 106
-//  - the final iteration (both counters wrap and the routine falls to $BDAB) 105
-// The outer-loop visit count is block46 + (block47 - 1) * 256 (the wrap
-// iterations are block47); 99DF => x=0x99,y=0xDF => 103+32*256=8295 visits and
-// 8262*99 + 32*106 + 105 = 821435 cycles, the exact span measured on the real
-// Aztec loader in motherboard.ts.
-export const gsAztecDelayCycleCountForTesting = (x46: number, y47: number) => {
-  const block46 = x46 === 0 ? 256 : 256 - x46
-  const block47 = y47 === 0 ? 256 : 256 - y47
-  const outer = block46 + (block47 - 1) * 256
-  return (outer - block47) * 99 + (block47 - 1) * 106 + 105
-}
+// Module wiring for the split-out IIgs helpers: the Ensoniq scheduler reads the
+// clock/beam state and the disk-load hooks read the current CPU, both owned here.
+setEnsoniqMachineView({
+  beamPos: getIigsBeamPos,
+  beamFrames: getIigsBeamFrameCount,
+  cyclesPerRefresh: () => cpuCyclesPerRefresh,
+  speedMode: getSpeedMode,
+  videoCyclesPerFrame: VIDEO_CYCLES_PER_FRAME,
+})
+setGsLoadMachineView({
+  getCpu: () => cpu,
+  isGS: () => isGSMachine(machineName),
+})
 
-const gsAztecDelaySignatureMatches = () => {
-  const gsCpu = cpu as CPU65816
-  gsLoaderDelayResumePc = matchGsLoaderDelayLoop(gsCpu.PC, gsCpu.PB, memGet24)
-  return gsLoaderDelayResumePc >= 0
-}
-
-const gsAztecDelayCyclesAtCurrentCounters = () => {
-  const dp = (cpu as CPU65816).D
-  const x = memGet24((dp + 0x46) & 0xFFFF)
-  const y = memGet24((dp + 0x47) & 0xFFFF)
-  return gsAztecDelayCycleCountForTesting(x, y)
-}
-
-const gsAztecDelaySkip = () => {
-  if (!isGSMachine(machineName) || !gsDiskLoadAccelerationEnabled) return 0
-  if (!gsAztecDelaySignatureMatches()) return 0
-  // The GS built-in slot 6 (and not the $C08x language-card window) must be
-  // running real media: motor on, EN35 clear, and a disk mounted in the
-  // selected drive.
-  if (iigsGetIwmEnable35() || !iigsGetIwmMotorOn()) return 0
-  if (!iigsFloppyHasMedia(2 + iigsGetIwmDriveSelect())) return 0
-  return gsAztecDelayCyclesAtCurrentCounters()
-}
-
-// The delayed routine is pure CPU state, so the skip only moves the CPU clock
-// (and the video/DOC timeline) forward; the caller's $BDAB continuation then
-// runs normally. The two direct-page counters must be zero exactly as the loop
-// leaves them; the routine's own final LDY #$0C (at $BDAB) sets Y.
-let gsAztecDelaySkipCount = 0
-export const resetGsAztecDelaySkipCountForTesting = () => {
-  gsAztecDelaySkipCount = 0
-}
-export const gsAztecDelaySkipCountForTesting = () => gsAztecDelaySkipCount
-
-const advanceGsAztecDelay = () => {
-  const delayCycles = gsAztecDelaySkip()
-  if (delayCycles <= 0) return 0
-  gsAztecDelaySkipCount++
-  const dp = (cpu as CPU65816).D
-  memSet24((dp + 0x46) & 0xFFFF, 0)
-  memSet24((dp + 0x47) & 0xFFFF, 0)
-  ;(cpu as CPU65816).PC = gsLoaderDelayResumePc
-  return delayCycles
-}
-
-export const setGsDiskLoadAccelerationForTesting = (enabled: boolean) => {
-  gsDiskLoadAccelerationEnabled = enabled
-  // The slot-5 media turbo is part of the same browser load acceleration and
-  // lives in memory.ts; push it here rather than reading this module's flag
-  // there, which would add a module-level cycle.
-  setIigs35MediaTurboForTesting(enabled)
-}
-// ---- IIgs slot 5: the /ENBL holdover wait in the ROM's 3.5" reader ----
-// The 3.5" nibble reader in the ROM's bank $E1 image ($6A6E; the same bytes are
-// visible at FF:6A6E because $E1 is the ROM's shadow bank) starts every access
-// with the SELIWM sequence: JSR $6F42, then it peeks $C0EE / $C0ED / $C0EE (odd
-// addresses read as 0, the even ones are the status register) and polls status
-// bit 5 until /ENBL drops, only then reading the data register at $C0EC.
-//
-// Bit 5 is the MC14536 holdover. A 3.5" boot begins by probing the 5.25" bay,
-// which asserts and releases ENABLE, so that poll waits out the whole
-// one-second tail before the first slot-5 byte: measured 2,808,604 cycles
-// (59 frames, 0.98 s) on the Eamon 1.po boot below, with ENABLE released and
-// nothing moving - the drive is idle and no read is in flight. The classic II
-// pays no such wait (no holdover, and its 5.25" reader has no SELIWM step), so
-// the browser's load acceleration retires the timer as soon as the ROM begins
-// polling it, the same way it already fast-forwards the classic II's loader
-// delay. Gated on a mounted 3.5" disk in the bay the driver is about to select,
-// so an empty slot 5 leaves the 5.25" holdover timing (prodos_gs_speed /
-// gs_slot6_speed) untouched.
-const GS_SLOT5_ENBL_POLL_PC_LOW = 0x79
-// BD 8E C0   LDA $C08E,X ($C0EE: status)   29 20      AND #$20  (/ENBL)
-// D0 F9      BNE back to the status read
-const GS_SLOT5_ENBL_POLL_SIGNATURE = [0xBD, 0x8E, 0xC0, 0x29, 0x20, 0xD0, 0xF9]
-let gsSlot5EnblReleaseCount = 0
-export const resetGsSlot5EnblReleaseCountForTesting = () => {
-  gsSlot5EnblReleaseCount = 0
-}
-export const gsSlot5EnblReleaseCountForTesting = () => gsSlot5EnblReleaseCount
-
-const releaseGsSlot5EnblHoldover = () => {
-  if (!gsDiskLoadAccelerationEnabled) return
-  if (!iigsEnblHoldoverPending()) return
-  // The driver polls $C0EE before it writes $C0EF, so /ENBL is the IWM's shared
-  // output here and iwmEnable35 is still clear; identify the caller by the poll
-  // loop in ROM and by the 3.5" media it is about to address. Slot 5's drives
-  // start at drive-state index 4 (IWM_FLOPPY_BASE[5] in memory.ts,
-  // FLOPPY_BASE_INDEX in devices/drivestate.ts).
-  if (!iigs35FloppyHasMedia(4 + iigsGetIwmDriveSelect())) return
-  const gsCpu = cpu as CPU65816
-  const base = ((gsCpu.PB << 16) | gsCpu.PC) >>> 0
-  for (let i = 0; i < GS_SLOT5_ENBL_POLL_SIGNATURE.length; i++) {
-    if (memGet24((base + i) & 0xFFFFFF) !== GS_SLOT5_ENBL_POLL_SIGNATURE[i]) return
-  }
-  iigsRetireEnblHoldover()
-  gsSlot5EnblReleaseCount++
-}
-
-// The built-in drive firmware also runs a slow-mode settle wait after every
-// seek and drive switch: FF:$5E89 does LDA $C036 / force slow (AND #$7F, STA
-// $C036) / two nested DEC $68,$69 busy loops / PLA / STA $C036, returning with
-// the restore already handled. The routine is entered by JSR from six driver
-// sites ($5BFE,$5E85,$5EB4,$5EDA,$5EF4,$5F1F) and also by fall-through from the
-// $5E84 wrapper's PLA, so the CPU stack is not ours to touch. Instead the skip is
-// taken at the nested-count loop head ($5E98), where the loop's exit state is
-// fully known: both direct-page counters reach zero and the PLA at $5EA1 then
-// restores $C036 from the stack exactly as before. Nothing inside the loops
-// touches a device register, and the IWM advances the media from cycleCount on
-// the next access, so the ROM's own ready polls still decide when a byte
-// arrives. The STA $C036 writes both still execute.
-const GS_SLOT5_SETTLE_PC_LOW = 0x98
-// C6 68 EA D0 FB   DEC $68; NOP; BNE (inner, 100 x DEC on $68)
-// C6 69 D0 F3      DEC $69; BNE outer
-// ...falls through to $5EA1: 68 PLA; 8D 36 C0 STA $C036; 60 RTS
-const GS_SLOT5_SETTLE_SIGNATURE = [0xc6, 0x68, 0xea, 0xd0, 0xfb, 0xc6, 0x69, 0xd0, 0xf3]
-const GS_SLOT5_SETTLE_RESUME = 0x5ea1
-let gsSlot5SettleSkipCount = 0
-export const resetGsSlot5SettleSkipCountForTesting = () => {
-  gsSlot5SettleSkipCount = 0
-}
-export const gsSlot5SettleSkipCountForTesting = () => gsSlot5SettleSkipCount
-
-const skipGsSlot5SettleDelay = () => {
-  if (!gsDiskLoadAccelerationEnabled) return
-  const gsCpu = cpu as CPU65816
-  if (gsCpu.PB !== 0xff) return
-  // Only the 3.5" path: a 5.25" selection keeps the classic drive timing.
-  if (!iigsGetIwmEnable35()) return
-  if (!iigs35FloppyHasMedia(4 + iigsGetIwmDriveSelect())) return
-  const base = ((gsCpu.PB << 16) | gsCpu.PC) >>> 0
-  for (let i = 0; i < GS_SLOT5_SETTLE_SIGNATURE.length; i++) {
-    if (memGet24((base + i) & 0xffffff) !== GS_SLOT5_SETTLE_SIGNATURE[i]) return
-  }
-  memSet24((gsCpu.D + 0x68) & 0xffff, 0)
-  memSet24((gsCpu.D + 0x69) & 0xffff, 0)
-  gsCpu.PC = GS_SLOT5_SETTLE_RESUME
-  gsSlot5SettleSkipCount++
-}
-// ---- Ensoniq DOC catch-up (shared by the run loop and every DOC access) ----
-// gssquared calls ensoniq_catch_up() before applying any $C03C-$C03F access,
-// on its periodic cycle handler and at frame end. A DOC write therefore has
-// all earlier samples rendered with the old register state. Our old run-loop
-// call ran only after the instruction that performed the write, so those
-// samples were generated with the new state instead.
-//
-// Each refresh block is posted as one or more rate-labelled segments. A rate
-// change ($E1 write) ends the active segment and starts a new one at the
-// current refresh fraction, so the frames already generated are never relabelled
-// at the new output rate. gssquared drops the fractional catch-up remainder on
-// $E1 and re-anchors time at the new rate; this is the same re-base, with the
-// already-rendered samples kept for the frame block.
-const ensoniqEnsureScratch = (frames: number) => {
-  const needed = frames * 2
-  if (needed <= ensoniqScratch.length) return
-  const next = new Int16Array(needed)
-  const copySamples = Math.min(ensoniqOutCursor * 2, ensoniqScratch.length)
-  next.set(ensoniqScratch.subarray(0, copySamples))
-  ensoniqScratch = next
-}
-
-const ensoniqGenChunk = (endSample: number) => {
-  const n = endSample - ensoniqOutCursor
-  if (n <= 0) return
-  ensoniqEnsureScratch(endSample)
-  iigsEnsoniq.lastCyc = s6502.cycleCount
-  iigsEnsoniq.lastCyclesPerRefresh = cpuCyclesPerRefresh
-  iigsEnsoniq.lastSpeedMode = speedMode
-  iigsEnsoniq.generateSamples(n, ensoniqScratch.subarray(ensoniqOutCursor * 2, endSample * 2))
-  ensoniqOutCursor = endSample
-}
-
-const ensoniqPostSegments = () => {
-  for (const segment of ensoniqSegments) {
-    if (segment.endCursor <= segment.startCursor) continue
-    // Never relabel a segment with whatever rate happens to be current now:
-    // the segment was generated at segment.rate and its duration is frames/rate.
-    passEnsoniqSound(
-      ensoniqScratch.subarray(segment.startCursor * 2, segment.endCursor * 2),
-      segment.rate,
-    )
-  }
-  ensoniqSegments = []
-}
-
-const ensoniqFinishRefreshBlock = () => {
-  if (ensoniqRefreshId < 0 || !ensoniqActiveSegment) return
-  const active = ensoniqActiveSegment
-  // Finish the active segment at the refresh boundary (fraction 1). Intermediate
-  // catch-ups used floor() per elapsed fraction; the boundary uses round() so
-  // a stable-rate refresh posts exactly round(rate / 60) frames, 439 at osce=32.
-  const endCursor = active.startCursor +
-    Math.round(active.rate * (1 - active.startFraction) / 60)
-  ensoniqGenChunk(endCursor)
-  ensoniqSegments.push({
-    startCursor: active.startCursor,
-    endCursor: ensoniqOutCursor,
-    rate: active.rate,
-  })
-  ensoniqPostSegments()
-}
-
-const ensoniqStartRefreshBlock = () => {
-  const rate = iigsEnsoniq.outputRate()
-  ensoniqActiveSegment = { startCursor: 0, startFraction: 0, rate }
-  ensoniqEnsureScratch(Math.max(1, Math.round(rate / 60)))
-  ensoniqScratch.fill(0)
-}
-
-const ensoniqRebaseRateNow = () => {
-  if (!ensoniqActiveSegment) return
-  // Machine time inside the refresh, from the video scanner: the DOC's sample
-  // clock is hardware time, so neither a $C036 slow-mode flip nor a Settings
-  // speed change may move it.
-  const fraction = iigsBeamPos / VIDEO_CYCLES_PER_FRAME
-  const active = ensoniqActiveSegment
-  // End the old-rate segment at the frames already rendered. This keeps the
-  // pre-$E1 samples at their old rate; the new segment starts here with the new
-  // rate and runs to the refresh boundary.
-  if (ensoniqOutCursor > active.startCursor) {
-    ensoniqSegments.push({
-      startCursor: active.startCursor,
-      endCursor: ensoniqOutCursor,
-      rate: active.rate,
-    })
-  }
-  const nextActive = {
-    startCursor: ensoniqOutCursor,
-    startFraction: fraction,
-    rate: iigsEnsoniq.outputRate(),
-  }
-  ensoniqActiveSegment = nextActive
-  const expectedEnd = ensoniqOutCursor +
-    Math.round(nextActive.rate * (1 - fraction) / 60)
-  ensoniqEnsureScratch(expectedEnd)
-}
-
-export function ensoniqCatchUp() {
-  if (ensoniqCatchUpBusy) return
-  ensoniqCatchUpBusy = true
-  try {
-    // Video-clock position, not cycleCount: the DOC's sample clock is hardware
-    // time, so a $C036 slow-mode flip must not move it.
-    const refreshId = iigsBeamFrames
-    if (refreshId !== ensoniqRefreshId) {
-      // Complete the elapsed refresh, post its rate-labelled segments, then
-      // start the new block at the new boundary.
-      if (ensoniqRefreshId >= 0) ensoniqFinishRefreshBlock()
-      ensoniqRefreshId = refreshId
-      ensoniqOutCursor = 0
-      ensoniqSegments = []
-      ensoniqStartRefreshBlock()
-    }
-    if (!ensoniqActiveSegment) {
-      ensoniqActiveSegment = { startCursor: 0, startFraction: 0, rate: iigsEnsoniq.outputRate() }
-    }
-    const fraction = iigsBeamPos / VIDEO_CYCLES_PER_FRAME
-    const active = ensoniqActiveSegment
-    const due = active.startCursor +
-      Math.floor(active.rate * (fraction - active.startFraction) / 60)
-    if (due > ensoniqOutCursor) ensoniqGenChunk(due)
-  } finally {
-    ensoniqCatchUpBusy = false
-    if (ensoniqRebasePending) {
-      ensoniqRebasePending = false
-      ensoniqRebaseRateNow()
-    }
-  }
-}
-
-export function ensoniqRebaseAfterRateChange() {
-  if (ensoniqCatchUpBusy) {
-    ensoniqRebasePending = true
-    return
-  }
-  ensoniqRebaseRateNow()
-}
-
-// Module-level registration: DOC device methods call these before applying a
-// write and after a register-mode $E1 write.
-iigsEnsoniq.docAccessCatchUp = ensoniqCatchUp
-iigsEnsoniq.docRateRebase = ensoniqRebaseAfterRateChange
 
 let cpuRunMode = RUN_MODE.IDLE
 export const getCpuRunMode = () => cpuRunMode
@@ -658,7 +217,6 @@ let executionBreakpointAddress: number | null = null
 let executionMemoryWrite: MemoryWriteEvent | null = null
 // let heatMapGetMem = false
 let memoryDumpState: MEMORY_DUMP_STATE = MEMORY_DUMP_STATE.NONE
-const frameClock = new FrameClock()
 let machineName: MACHINE_NAME = "APPLE2EE"
 let veraSlot: VERA_SLOT = 0
 let autoSnapshot: AUTO_SNAPSHOT = AUTO_SNAPSHOT.AUTO_OFF
@@ -667,7 +225,6 @@ let cyclesSinceLastSnapshot = 0
 let takeSnapshot = false
 let gameSetupTimerID: NodeJS.Timeout | number = 0
 let tracing = TEST_DEBUG
-let speedTracker: Array<{time: number, cycles: number}> = []
 
 // export const setHeatMapGetMem = (state: boolean) => {
 //   heatMapGetMem = state
@@ -679,9 +236,6 @@ export const setMemoryDumpState = (state: MEMORY_DUMP_STATE) => {
   updateExternalMachineState()
 }
   
-export const resetCpuSpeedForTesting = () => {
-  cpuSpeed = 0
-}
 
 export const getExternalMemoryView = (request: MemoryViewRequest) => {
   if (cpuRunMode !== RUN_MODE.PAUSED) {
@@ -752,12 +306,12 @@ export const setTracing = (doTracing: boolean) => {
 }
 
 // methods to capture start and end of VBL for other devices that may need it (mouse)
-const startVBL = (): void => {
+export const startVBL = (): void => {
   SWITCHES.VBLINV.isSet = false
   onMouseVBL()
 }
 
-const endVBL = (): void => {
+export const endVBL = (): void => {
   SWITCHES.VBLINV.isSet = true
 }
 
@@ -851,7 +405,7 @@ export const configureMachine = () => {
   didConfiguration = true
   // Slot-5 media turbo follows the browser load-acceleration switch (see
   // setGsDiskLoadAccelerationForTesting and memory.ts iigs35MediaTurbo).
-  setIigs35MediaTurboForTesting(gsDiskLoadAccelerationEnabled)
+  setIigs35MediaTurboForTesting(isGsDiskLoadAccelerationEnabled())
   resetCycleCountCallbacks()
   clearSlotCardStateHandlers()
 
@@ -1274,13 +828,12 @@ export const doReset = () => {
 // less responsive to keyboard input, since we're checking the keyboard
 // less often.
 export const doSetSpeedMode = (speedModeIn: number, operationId?: number) => {
-  speedMode = speedModeIn
-  speedModeExplicit = true
+  setSpeedModeState(speedModeIn)
   // Profiles own the refresh budget, so a machine switch cannot pair a GS
   // cycle table with a classic refresh interval. Warp yields to the timer.
   const profile = getMachineProfile(machineName)
-  refreshTime = speedMode === 4 ? 0 : profile.speed.refreshTime
-  cpuCyclesPerRefresh = getProfileCyclesPerRefresh(profile, speedMode)
+  refreshTime = speedModeIn === 4 ? 0 : profile.speed.refreshTime
+  cpuCyclesPerRefresh = getProfileCyclesPerRefresh(profile, speedModeIn)
   setJoystickCyclesPerRefresh(cpuCyclesPerRefresh)
   // The new CPU rate changes frame length, so restart the clock in the new
   // frame Ã¢â‚¬â€ but not the captured-row boundary: the guest is still painting
@@ -1438,9 +991,9 @@ export const doSetMachineName = (name: MACHINE_NAME, reset = true, publishState 
   didConfiguration = false
   doSetRom(machineName)
   configureMachine()
-  if (!speedModeExplicit) speedMode = getProfileDefaultSpeedMode(profile)
-  refreshTime = speedMode === 4 ? 0 : profile.speed.refreshTime
-  cpuCyclesPerRefresh = getProfileCyclesPerRefresh(profile, speedMode)
+  const defaultSpeedMode = setSpeedModeDefault(getProfileDefaultSpeedMode(profile))
+  refreshTime = defaultSpeedMode === 4 ? 0 : profile.speed.refreshTime
+  cpuCyclesPerRefresh = getProfileCyclesPerRefresh(profile, defaultSpeedMode)
   setJoystickCyclesPerRefresh(cpuCyclesPerRefresh)
   if (isGSMachine(machineName)) {
     iigsInitInterrupts()
@@ -1611,10 +1164,6 @@ export const doStepOut = () => {
   doSetRunMode(RUN_MODE.RUNNING)
 }
 
-const resetRefreshCounter = () => {
-  speedTracker = [{time: performance.now(), cycles: s6502.cycleCount}]
-  frameClock.reset(performance.now())
-}
 
 export const doSetRunMode = (
   cpuRunModeIn: RUN_MODE,
@@ -1685,8 +1234,8 @@ export const doSetRunMode = (
   }
   resetRefreshCounter()
   // Jump start the emulator if we have never executed anything.
-  if (cpuSpeed === 0) {
-    cpuSpeed = 1
+  if (getCpuSpeed() === 0) {
+    setCpuSpeed(1)
     doAdvance6502Timer()
   }
   if (operationId !== undefined && !isTransitional) passWorkerOperationResult(operationId)
@@ -1819,7 +1368,7 @@ export const getExternalMachineState = () => {
     canGoForward: getGoForwardIndex() >= 0,
     c800Slot: C800SlotGet(),
     cout: memGet(0x0039, false) << 8 | memGet(0x0038, false),
-    cpuSpeed: cpuSpeed,
+    cpuSpeed: getCpuSpeed(),
     currentMemory: getCurrentMemoryIfNeeded(),
     extraRamSize: 64 * (RamWorksMaxBank + 1),
     execution: {
@@ -1869,7 +1418,7 @@ export const getExternalMachineState = () => {
     border: getBorderDisplay(),
     slotConfig: currentSlotConfig,
     softSwitches: getSoftSwitches(),
-    speedMode: speedMode,
+    speedMode: getSpeedMode(),
     stackString: doGetStackString(),
     textPage: getTextPage(),
     timeTravelThumbnails: getTimeTravelThumbnails(),
@@ -1920,535 +1469,5 @@ export const forceVideo7Override = (override: Video7Override) => {
 }
 
 
-const doAdvance6502 = () => {
-  if (cpuRunMode === RUN_MODE.IDLE || cpuRunMode === RUN_MODE.PAUSED) {
-    return
-  }
-  if (cpuRunMode === RUN_MODE.NEED_BOOT) {
-    const operationId = pendingRunModeOperation
-    pendingRunModeOperation = undefined
-    doBoot()
-    doSetRunMode(RUN_MODE.RUNNING)
-    if (operationId !== undefined) passWorkerOperationResult(operationId)
-  } else if (cpuRunMode === RUN_MODE.NEED_RESET) {
-    const operationId = pendingRunModeOperation
-    pendingRunModeOperation = undefined
-    doReset()
-    doSetRunMode(RUN_MODE.RUNNING)
-    if (operationId !== undefined) passWorkerOperationResult(operationId)
-  }
-  let cycleTotal = 0
-  let currentLine = -1
-  // IIgs SHR row whose bytes the beam is about to fetch, the video cycle where
-  // its scanline starts, and which fetch pass has been taken for it (see
-  // SHR_FETCH_PASS_HC).
-  let pendingShrRow = -1
-  let pendingShrRowAt = 0
-  let pendingShrStage = 0
-  let currentVblLine = -1
-  let cachedSpeedMode = -999
-  // Fetch-pass driver for the IIgs SHR capture: pass 0 latches the SCB, passes
-  // 1..8 latch the palette pairs the SCB's slot selects, and pass 9 takes the
-  // pixel bytes. Each runs when the beam reaches its hc (see SHR_FETCH_PASS_HC),
-  // which is the schedule the real VGC uses - not one snapshot for the whole row.
-  const runPendingShrPass = () => {
-    const pass = pendingShrStage++
-    if (pass === 0) {
-      captureShrLineStart(pendingShrRow)
-    } else if (pass < SHR_FETCH_PASS_HC.length - 1) {
-      captureShrLinePalettePair(pendingShrRow, pass - 1)
-    } else {
-      captureShrLinePixels(pendingShrRow)
-      pendingShrRow = -1
-    }
-  }
-  // Finish the passes of a row the beam has already left. Only reachable if a
-  // whole line passed between two checks (a clock change mid-frame); reading it
-  // late is the same picture the old one-shot capture produced.
-  const flushPendingShrRow = () => {
-    while (pendingShrRow >= 0 && pendingShrStage < SHR_FETCH_PASS_HC.length) runPendingShrPass()
-  }
-
-  // ---- Ensoniq DOC catch-up (interleaved sample generation) ----
-  // gssquared's ensoniq_catch_up ties ES5503 sample generation (and therefore
-  // oscillator halt IRQ delivery) to emulated machine time and runs it on every
-  // register access and periodic handler, so the driver's re-key happens
-  // between halts. Our old per-video-frame single block ran the march once per
-  // refresh; a halt past sample 0 stayed halted until the next refresh's
-  // generateSamples ran, so the timer-oscillator tick (Apple TN #23) was
-  // capped at 60/s and every sequencer running off it played at half tempo Ã¢â‚¬â€
-  // Tass Times title music measured exactly 2.0x slower than real hardware
-  // (bassline motif cycle 4.0s vs 2.0s) while every pitch stayed correct.
-  //
-  // The DOC catch-up state and implementation are module-scoped (see
-  // ensoniqCatchUp near the state declaration). A DOC access inside an
-  // instruction can use the same state to catch up before applying its register
-  // change, matching gssquared's access-time catch-up.
 
 
-  // Hoisted invariants: machineName, speedMode and tracing do not change while
-  // this loop runs (mode changes arrive as worker messages, which can only be
-  // delivered between invocations of doAdvance6502). Everything below used to
-  // be recomputed per instruction Ã¢â‚¬â€ hoisting them is 11% of CPU time in the
-  // V8 profile.
-  const isIIgs = isGSMachine(machineName)
-  const traceCb = tracing ? updateTrace : null
-  // Refresh length in CPU cycles, from the effective clock (see
-  // getIigsCpuCyclesPerRefresh): $C036 bit 7 = 0 runs the CPU at exactly
-  // VIDEO_CYCLES_PER_FRAME (17030) cycles per refresh, bit 7 = 1 spends the
-  // Settings fast budget. beamStep maps CPU cycles onto the scanner, so the CPU
-  // rate decides how much machine time a cycle buys while iigsBeamPos keeps the
-  // beam on its own 14 MHz anchor. Both are recomputed below when the guest
-  // flips the latch mid-refresh.
-  let frameCycles = isIIgs ? getIigsCpuCyclesPerRefresh() : 17030
-  let beamStep = isIIgs ? VIDEO_CYCLES_PER_FRAME / Math.max(1, frameCycles) : 0
-  // Classic-only geometry: the IIgs reads the scanner through iigsBeamPos.
-  let vblCycles = Math.round((4550 / 17030) * frameCycles)
-  let cyclesPerLine = ((frameCycles - vblCycles) / 192) || 1
-  let cachedSlowMode = isIigsSlowMode()
-  // CPU cycles since the host/device housekeeping calls last ran. Those calls
-  // only read cycleCount when they execute, so running them once per few dozen
-  // cycles keeps their state identical while removing five calls per instruction.
-  // The instruction itself, cycleCount, the beam position and the SHR fetch schedule
-  // all stay per-instruction, so guest-visible timing is unchanged.
-  // 32 CPU cycles is ~11 microseconds of guest time at 2.8 MHz and ~2.2 at
-  // 14.3 MHz - well under a scanline at either setting.
-  const housekeepingCycles = 32
-  // Instruction batching (see the 65816 block below). MAX_BATCH_BEAM_SKEW is how
-  // far the guest-visible beam may run ahead of the CPU inside one batch, in
-  // video cycles; batching only pays off once a video cycle is worth enough CPU
-  // cycles, so slower clocks keep the exact single-instruction path. Four video
-  // cycles (0.19 us) is the widest skew that still reproduces DreamGrafix
-  // per-line palettes byte for byte: wider batches start moving the SHR fetch
-  // passes and the VGC scanline interrupt off their hardware time.
-  const MAX_BATCH_BEAM_SKEW = 4
-  const MAX_INSTRUCTION_BATCH = 16
-  // Below this CPU clock a video cycle buys fewer than MIN_BATCH_CPU_CYCLES
-  // instruction cycles, so a batch could not even hold one instruction.
-  const MIN_BATCH_CPU_CYCLES = 12
-  // Longest 65816 instruction plus interrupt entry; the batch cap subtracts this
-  // so the last instruction cannot carry the beam across a hardware boundary.
-  const MAX_INSTRUCTION_CYCLES = 12
-  let batchingEnabled = false
-  let sinceHousekeeping = housekeepingCycles
-  batchingEnabled = isIIgs && 1 / Math.max(beamStep, 1e-9) >= MIN_BATCH_CPU_CYCLES
-  // Machine time this call has run, in video cycles. The refresh budget is
-  // counted here rather than on iigsVideoClock so it is independent of how the
-  // guest drives the speed latch mid-frame.
-  let beamElapsed = 0
-  // The per-frame IIgs devices are gated on lastIigsFrameTick at module scope
-  // (see the declaration): the old local sentinel re-armed on every call, which
-  // ticked the ADB repeat and mouse stepper more than once per emulated frame.
-
-  // The SHR captured-row state is cleared at the refresh boundary, not at beam
-  // line 0: the guest may store to the previous frame's rows during VBL, and
-  // only a boundary crossing makes those stores belong to the new frame (see
-  // beginShrFrame). lastShrFrame is module-scoped so a timer callback entering
-  // this loop mid-refresh does not fake a boundary and clear the flags early.
-
-  for (;;) {
-    let cycles = 0
-    let delaySkipped = false
-    let housekeepingDue = false
-    // The 5.25" loader timer: fast-forward the pure CPU delay instead of
-    // executing its nested counter loops. Recognised by PC low byte here and
-    // matched byte-for-byte against live RAM inside advanceGsAztecDelay(), so
-    // boot1's $3D9E copy (DOS 3.3) and the relocated $BD9E copies (DOS RWTS,
-    // Aztec) are all covered. The same elapsed cycles then reach the IWM's
-    // $C0EC read path (iwmPrevCycleCount), so the disk position is exactly
-    // where it would have been after the delay; the guest resumes at the
-    // caller's continuation with $46/$47 already wrapped to zero.
-    if (isIIgs && (cpu as CPU65816).PB === 0 && (((cpu as CPU65816).PC & 0xFF) === GS_LOADER_DELAY_PC_LOW)) {
-      cycles = advanceGsAztecDelay()
-      if (cycles > 0) {
-        delaySkipped = true
-        s6502.cycleCount += cycles
-        cycleTotal += cycles
-        processCycleCountCallbacks()
-      }
-    }
-    if (!delaySkipped && isIIgs && (((cpu as CPU65816).PC & 0xFF) === GS_SLOT5_ENBL_POLL_PC_LOW)) {
-      // The slot-5 /ENBL poll loop costs no guest state of its own: retiring the
-      // holdover timer here lets the very next status read answer "released",
-      // so the ROM leaves the loop as it would have after the one-second tail.
-      releaseGsSlot5EnblHoldover()
-    }
-    if (!delaySkipped && isIIgs && (((cpu as CPU65816).PC & 0xFF) === GS_SLOT5_SETTLE_PC_LOW)) {
-      // Six-byte check only runs on a PC hit, so unrelated code costs one
-      // compare. The skip leaves the CPU in the routine's documented exit state
-      // (PC past the RTS, counters zeroed, $C036 already restored) and charges
-      // no cycles: the drive advances from cycleCount on the next IWM access.
-      skipGsSlot5SettleDelay()
-    }
-    if (!delaySkipped && softCard.activeCpu === "Z80") {
-      const stepT = softCard.stepZ80() || 4
-      cycles = Math.max(1, Math.round(stepT / 2))
-      s6502.cycleCount += cycles
-      cycleTotal += cycles
-    } else if (!delaySkipped) {
-      // Run the 65816 in a small batch of instructions per pass instead of one:
-      // the per-pass tail below (beam bookkeeping, IRQ line, DOC catch-up, frame
-      // hooks) does not have to run for every instruction. The batch is capped in
-      // *video cycles* so the guest never observes a beam more than
-      // MAX_BATCH_BEAM_SKEW cycles ahead of the CPU, and it stops just short of
-      // the next line boundary or pending SHR fetch pass so those still land on
-      // their exact hardware time. Every instruction still advances
-      // s6502.cycleCount, so device I/O inside the batch reads the exact cycle
-      // count. Slower clocks keep one instruction per pass: there the video-cycle
-      // budget is under a single instruction's worth of CPU cycles.
-      if (batchingEnabled) {
-        const hcToLine = VIDEO_CYCLES_PER_LINE - (iigsBeamPos % VIDEO_CYCLES_PER_LINE)
-        let hcBudget = Math.min(hcToLine, MAX_BATCH_BEAM_SKEW)
-        if (pendingShrRow >= 0) {
-          const passHc = pendingShrRowAt + SHR_FETCH_PASS_HC[pendingShrStage] - iigsBeamPos
-          if (passHc >= 0 && passHc < hcBudget) hcBudget = passHc
-        }
-        let batchCapCycles = hcBudget / Math.max(beamStep, 1e-9) - MAX_INSTRUCTION_CYCLES
-        if (batchCapCycles < 1) batchCapCycles = 1
-        if (cyclesToRun > 0) {
-          const remaining = cyclesToRun - (s6502.cycleCount - cycleToRunStart)
-          if (remaining < batchCapCycles) batchCapCycles = Math.max(1, remaining)
-        }
-        let batchCycles = 0
-        let batchStopped = false
-        for (let bi = 0; bi < MAX_INSTRUCTION_BATCH && batchCycles < batchCapCycles; bi++) {
-          cycles = cpu.processInstruction(traceCb)
-          if (cycles < 0) { batchStopped = true; break }
-          // The classic CPU writes s6502.cycleCount inside processInstruction(),
-          // so advancing it again here doubled the Apple II clock (~2.03 MHz at
-          // the Normal setting). The 65816 returns cycles without writing them,
-          // so the run loop advances it per instruction.
-          if (isIIgs) s6502.cycleCount += cycles
-          cycleTotal += cycles
-          batchCycles += cycles
-        }
-        cycles = batchStopped ? -1 : batchCycles
-        sinceHousekeeping += cycles > 0 ? cycles : 0
-      } else {
-        // One instruction per pass (slow clocks). The host/device housekeeping
-        // below runs on the housekeeping cadence instead of on every instruction:
-        // those checks only need sub-scanline resolution.
-        for (let bi = 0; bi < 1; bi++) {
-          cycles = cpu.processInstruction(traceCb)
-          if (cycles < 0) break
-          if (isIIgs) s6502.cycleCount += cycles
-          cycleTotal += cycles
-        }
-        sinceHousekeeping += cycles
-      }
-      housekeepingDue = sinceHousekeeping >= housekeepingCycles
-      if (housekeepingDue) sinceHousekeeping = 0
-      if (isIIgs && housekeepingDue) processCycleCountCallbacks()
-      if (cycles < 0) break
-    }
-    // Advance the machine timeline by the CPU cycles this instruction consumed.
-    // iigsVideoClock stays in CPU cycles (the disk and joystick timing use it);
-    // iigsBeamPos is the scanner, which runs off the 14 MHz rail, so it advances
-    // by however much *machine* time those CPU cycles took at the current clock.
-    if (isIIgs) {
-      iigsVideoClock += cycles
-      beamElapsed += cycles * beamStep
-      iigsBeamPos += cycles * beamStep
-      while (iigsBeamPos >= VIDEO_CYCLES_PER_FRAME) {
-        iigsBeamPos -= VIDEO_CYCLES_PER_FRAME
-        iigsBeamFrames++
-      }
-    }
-    // Floppy motor-off delay, measured in CPU cycles so it stays locked to the
-    // emulated machine's clock rather than to wall time. See stopMotor() in
-    // devices/diskdata.ts.
-    if (housekeepingDue) {
-      processFloppyMotorTimeout()
-      if (!checkConditionalInputStop()) advanceKeySequence()
-    }
-    if (housekeepingDue && advanceConditionalInputSequence()) {
-      doSetRunMode(RUN_MODE.PAUSED, false, undefined, {reason: "input-sequence"})
-      break
-    }
-    if (cycles < 0) break
-    if (cachedSpeedMode !== speedMode ||
-        (housekeepingDue && cachedSlowMode !== isIigsSlowMode())) {
-      cachedSpeedMode = speedMode
-      cachedSlowMode = isIigsSlowMode()
-      frameCycles = isIIgs ? getIigsCpuCyclesPerRefresh() : 17030
-      beamStep = isIIgs ? VIDEO_CYCLES_PER_FRAME / Math.max(1, frameCycles) : 0
-      batchingEnabled = isIIgs && 1 / Math.max(beamStep, 1e-9) >= MIN_BATCH_CPU_CYCLES
-      vblCycles = Math.round((4550 / 17030) * frameCycles)
-      cyclesPerLine = ((frameCycles - vblCycles) / 192) || 1
-    }
-    // The IIgs reads its scanner through iigsBeamPos (65 video cycles per line,
-    // 262 lines, VBL rows first); the classic machine keeps its CPU-cycle frame.
-    const videoPos = isIIgs ? iigsVideoClock : s6502.cycleCount
-    const cycleInFrame = isIIgs ? iigsBeamPos : videoPos % frameCycles
-    const nowFrame = isIIgs
-      ? iigsBeamFrames
-      : (frameCycles > 0 ? Math.floor(videoPos / frameCycles) : 0)
-    if (isIIgs && nowFrame !== lastShrFrame) {
-      lastShrFrame = nowFrame
-      beginShrFrame()
-    }
-    const vblEnd = isIIgs ? VBL_VIDEO_CYCLES : vblCycles
-    const lineLength = isIIgs ? VIDEO_CYCLES_PER_LINE : cyclesPerLine
-    if (cycleInFrame < vblEnd) {
-      // Return "low" for 70 scan lines out of 262 (70 * 65 cycles = 4550)
-      // Note that VBLINV is the inverse of the vertical blanking status,
-      // so if it's set then vertical blanking needs to be activated.
-      if (SWITCHES.VBLINV.isSet) {
-        startVBL()
-        // IIgs: VBL is a hardware interrupt Ã¢â‚¬â€ signal it and raise the IRQ line if enabled.
-        if (isIIgs) {
-          iigsSignalVbl()
-          iigsVblCount++
-          iigsQuarterSecCounter++
-          if (iigsQuarterSecCounter >= 15) {
-            iigsQuarterSecCounter = 0
-            iigsSignalQuarterSecond()
-          }
-          iigsOneSecCounter++
-          if (iigsOneSecCounter >= 60) {
-            iigsOneSecCounter = 0
-            iigsSignalOneSecond()
-          }
-        }
-      }
-      // The VGC scans SHR rows 192-199 right after row 191, i.e. while $C02E reads
-      // $E0-$E3 - inside our VBL window (VBL line i reads $1C0+i, so line i's
-      // counter is the counter of hardware row 192+i). A raster-syncing guest
-      // writes those rows when it sees that counter, so capture them here rather
-      // than stretching 200 rows over the 192 visible lines.
-      if (isIIgs) {
-        const tailLine = Math.floor(cycleInFrame / lineLength)
-        if (tailLine !== currentVblLine && tailLine < 8) {
-          currentVblLine = tailLine
-          const row = 192 + tailLine
-          if (SWITCHES.NEWVIDEO.isSet && iigsShrScanlineAtBeam(row)) {
-            iigsSignalScanline()
-          }
-          flushPendingShrRow()
-          pendingShrRow = row
-          pendingShrRowAt = tailLine * lineLength
-          pendingShrStage = 0
-        }
-      }
-    } else {
-      endVBL()
-      // 192 visible lines fill the frame after the VBL window. On the IIgs the
-      // scanner gives every line exactly 65 video cycles (gssquared
-      // VideoScannerII); the classic machine keeps its CPU-cycle frame.
-      const line = Math.floor((cycleInFrame - vblEnd) / lineLength)
-      if (line !== currentLine && line < 192) {
-        currentLine = line
-        exportMemoryToHiresLine(line)
-        // IIgs: patch the displayed SHR picture for this line, so what the screen
-        // shows is what the guest had drawn as the beam got there - not whatever
-        // memory looks like at one instant. The line's bytes (pixels, SCB and the
-        // palette slot it selects) are sampled together once it starts.
-        if (isIIgs) {
-          flushPendingShrRow()
-          pendingShrRow = line
-          pendingShrRowAt = vblEnd + line * lineLength
-          pendingShrStage = 0
-        }
-        // IIgs SHR scanline interrupt: gssquared's VideoScannerIIgs raises the
-        // VGC scanline IRQ while scanning a line whose SCB has bit 6 set. GS/OS
-        // uses it to time its cursor draw/erase to the cursor's row, so without
-        // it the Event Manager never repaints the pointer and the factory
-        // cursor stays parked wherever it was first shown.
-        if (isIIgs && SWITCHES.NEWVIDEO.isSet && iigsShrScanlineAtBeam(line)) {
-          iigsSignalScanline()
-        }
-      }
-    }
-    // The VGC fetches a scanline in passes: SCB, then the palette pairs, then the
-    // pixels (SHR_FETCH_PASS_HC). Run whichever pass the beam has reached; an
-    // instruction can straddle several passes at the slow clock, so catch up.
-    if (isIIgs && pendingShrRow >= 0) {
-      while (pendingShrStage < SHR_FETCH_PASS_HC.length &&
-             cycleInFrame - pendingShrRowAt >= SHR_FETCH_PASS_HC[pendingShrStage]) {
-        runPendingShrPass()
-      }
-    }
-    // The IIgs IRQ line is level-driven by $C046 bit 7 ("a source is pending
-    // AND enabled"), not latched. Re-evaluate it every instruction rather than
-    // only inside the VBL window: as soon as the handler acknowledges via
-    // $C047 the line drops. Sampling it only during VBL let a stale
-    // cpu.irqPending survive across VBL windows and fire a spurious IRQ the
-    // next time the I flag was cleared, which derailed the GS/OS boot.
-    //
-    // The batch/housekeeping loop only gets here every 32 CPU cycles, which is
-    // 11.4 us at 2.8 MHz - 18% of a scanline. The VGC's own sources (VBL and
-    // the SCB bit 6 scanline interrupt) and the guest's $C023/$C041/$C047/
-    // $C02E writes flag their changes through iigsIrqLevelChanged(), so a
-    // raster program that times its palette sweep off the scanline interrupt
-    // sees the line on the scanline, not up to a line and a half late.
-    if (isIIgs && (housekeepingDue || iigsIrqLevelChanged())) {
-      if (iigsInterruptPending()) {
-        cpu.irq?.()
-      } else {
-        cpu.clearIrq?.()
-      }
-    }
-    // Ensoniq: catch the DOC march up to the elapsed emulated time so halt
-    // IRQs fire mid-refresh and the driver can re-key the timer oscillator
-    // before the next catch-up (see the block comment at ensoniqCatchUp).
-    if (isIIgs && (iigsBeamPos < ensoniqCatchUpBeam ||
-        iigsBeamPos - ensoniqCatchUpBeam >= ENSONIQ_CATCHUP_BEAM_STEP)) {
-      ensoniqCatchUpBeam = iigsBeamPos
-      ensoniqCatchUp()
-      iigsIrqMarkDirty()
-    }
-    // Apple IIgs mouse: converge the guest's cursor on the host pointer once
-    // per emulated frame (gssquared does the same from its frame hook). Doing
-    // it per instruction would hammer the ADB; per frame is plenty because the
-    // guest only polls the mouse a handful of times inside a frame.
-    if (isIIgs && nowFrame !== lastIigsFrameTick) {
-      lastIigsFrameTick = nowFrame
-      iigsMouseStep()
-      // The ADB micro-controller's keyboard auto-repeat runs from its own
-      // 60 Hz frame handler (gssquared ADB_Micro::frame_handler); tick it once
-      // per emulated refresh so a held key repeats without host e.repeat events.
-      iigsADB.repeatTick()
-    }
-    if (cyclesToRun > 0 && (s6502.cycleCount - cycleToRunStart) >= cyclesToRun) {
-      cyclesToRun = 0
-      doSetRunMode(RUN_MODE.PAUSED, true, undefined, {reason: "cycle-limit"})
-      break
-    }
-    if (isIIgs ? beamElapsed >= VIDEO_CYCLES_PER_FRAME
-               : cycleTotal >= cpuCyclesPerRefresh) {
-      break
-    }
-  }
-  if (speedTracker.length > 120) {
-    speedTracker.shift()
-  }
-  speedTracker.push({time: performance.now(), cycles: s6502.cycleCount})
-  const speedInCyclesPerMS = speedTracker.length > 1 ? (speedTracker[speedTracker.length - 1].cycles - speedTracker[0].cycles) / (speedTracker[speedTracker.length - 1].time - speedTracker[0].time) : 0
-  // The / 10 gets rid of the ones digit, which turns into the thousandths digit.
-  cpuSpeed = (speedInCyclesPerMS < 10000) ? Math.round(speedInCyclesPerMS / 10) / 100 :
-    Math.round(speedInCyclesPerMS / 100) / 10
-  
-  // Apple IIgs Ensoniq ES5503: the run loop generates the DOC output in
-  // cycle-anchored chunks (see ensoniqCatchUp above). Block delivery is gated on
-  // refresh rollover Ã¢â‚¬â€ the next catch-up call completes the elapsed refresh and
-  // posts the whole outRate/60 block, so the UI transport still sees 439-frame
-  // per-refresh posts while halts can re-key mid-refresh. This trailing call
-  // only catches up to the *elapsed* time (the loop can break without having run
-  // its own catch-up, e.g. on `cycles < 0`); it must not generate ahead of the
-  // machine clock, or the DOC march outruns the audio we post and tempo rises.
-  if (isIIgs) {
-    try {
-      ensoniqCatchUp()
-    } catch (e) {
-      console.error("ensoniq frame gen error", e)
-    }
-  }
-
-  handleGamepads()
-  pollKeyboardRepeat()
-  updateExternalMachineState()
-  if (autoSnapshot !== AUTO_SNAPSHOT.AUTO_OFF) {
-    if ((s6502.cycleCount - cyclesSinceLastSnapshot) >= autoSnapshotThreshold) {
-      cyclesSinceLastSnapshot = s6502.cycleCount
-      requestSnapshot()
-    }
-  }
-  if (takeSnapshot) {
-    takeSnapshot = false
-    doSnapshot()
-  }
-}
-
-
-
-let audioClockPort: MessagePort | null = null
-// ---- IIgs slot 5: 3.5" disk turbo pacer ----
-// The media turbo in memory.ts (iigs35MediaTurbo) keeps the drive's bit cell a
-// fixed span of *CPU cycles*, so a slot-5 load is never slower than the machine
-// is set to be. At the faithful 2.8 MHz setting that changes nothing in guest
-// time - a full 3.5" copy is still ~63 s of emulated machine time because the
-// media really is 500 kbit/s of wall time - so the machine is advanced at up to
-// the emulator's own throughput for as long as the drive is streaming. Only the
-// pacing changes: every turbo frame is an ordinary doAdvance6502() refresh, so
-// the guest timeline, media position, DOC march and every register read are
-// exactly the frames they would have been; wall time and nothing else shrinks.
-//
-// How many extra refreshes fit in one refresh interval is measured, not assumed:
-// the pacer keeps an EMA of the last frame's wall cost and packs frames while
-// the next one still fits, up to a cap. At 2.8 MHz the run loop costs ~7 ms per
-// frame, so two refreshes land per 16.7 ms tick; at 14.3 MHz a frame already
-// costs more than a tick, so the turbo simply declines and the disk keeps the
-// honest pacing. Capped so the page still receives a frame per tick to paint,
-// and enabled only with the browser disk-load accelerations.
-const GS_SLOT5_TURBO_MAX_FRAMES = 4
-let gsSlot5FrameCostMs = 0
-let gsSlot5TurboFrameCount = 0
-let gsSlot5TurboPacerEnabled = true
-export const setGsSlot5TurboPacerForTesting = (enabled: boolean) => {
-  gsSlot5TurboPacerEnabled = enabled
-}
-export const resetGsSlot5TurboForTesting = () => {
-  gsSlot5TurboFrameCount = 0
-  gsSlot5FrameCostMs = 0
-}
-export const gsSlot5TurboFrameCountForTesting = () => gsSlot5TurboFrameCount
-const slot5TurboWanted = () =>
-  gsSlot5TurboPacerEnabled && gsDiskLoadAccelerationEnabled &&
-  // Below the 2.8 MHz reference the Settings speed is the point (Snail, Slow,
-  // Normal IIe): fast-forwarding there would silently undo the user's choice, so
-  // those loads rely on the media turbo alone.
-  cpuCyclesPerRefresh >= IIGS_28_CYCLES_PER_REFRESH &&
-  iigsSlot5TransferActive(Math.max(1, getIigsCpuCyclesPerRefresh() * 0.5))
-const bumpFrameCost = (tickStart: number) => {
-  const cost = performance.now() - tickStart
-  gsSlot5FrameCostMs = gsSlot5FrameCostMs === 0 ? cost : gsSlot5FrameCostMs * 0.75 + cost * 0.25
-}
-
-const advanceScheduledFrame = () => {
-  const tickStart = performance.now()
-  const ran = frameClock.advance(tickStart, refreshTime, doAdvance6502, () => performance.now())
-  if (!ran) return
-  bumpFrameCost(tickStart)
-  // Warp (refreshTime 0) is already unthrottled, and a paused/idle machine has
-  // nothing to advance.
-  if (refreshTime <= 0 || cpuRunMode !== RUN_MODE.RUNNING) return
-  if (!slot5TurboWanted()) return
-  const budgetEnd = tickStart + refreshTime
-  for (let frames = 1; frames < GS_SLOT5_TURBO_MAX_FRAMES; frames++) {
-    if (performance.now() + gsSlot5FrameCostMs > budgetEnd) break
-    if (cpuRunMode !== RUN_MODE.RUNNING || !slot5TurboWanted()) break
-    gsSlot5TurboFrameCount++
-    doAdvance6502()
-  }
-}
-
-export const attachAudioClockPort = (port: MessagePort) => {
-  audioClockPort?.close()
-  audioClockPort = port
-  port.onmessage = () => {
-    // Audio wakes the worker if background timer throttling made it late.
-    // The shared deadline prevents duplicate frames and catch-up bursts.
-    try {
-      advanceScheduledFrame()
-    } finally {
-      port.postMessage({ type: "ack" })
-    }
-  }
-}
-
-// Exported so gs_timer_catchup.test.ts keeps covering the arithmetic. The
-// production timer uses FrameClock instead of recomputing a plan per callback.
-export const iigsRefreshCatchUpPlan = (
-  now: number, nextFrameTime: number, refreshTime: number,
-): { overdueFrames: number, framesDue: number } => {
-  if (refreshTime <= 0) return { overdueFrames: 0, framesDue: 1 }
-  if (now < nextFrameTime) return { overdueFrames: 0, framesDue: 0 }
-  const overdueFrames = 1 + Math.floor((now - nextFrameTime) / refreshTime)
-  return { overdueFrames, framesDue: overdueFrames }
-}
-
-const doAdvance6502Timer = () => {
-  advanceScheduledFrame()
-  const delay = cpuRunMode === RUN_MODE.PAUSED ? 20 : frameClock.delay(performance.now())
-  setTimeout(doAdvance6502Timer, delay)
-}
