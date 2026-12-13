@@ -1,4 +1,4 @@
-﻿import { doSetMachineName, doSetRunMode, doReset, resetCpuSpeedForTesting } from "./motherboard"
+import { doSetMachineName, doSetRunMode, doReset, resetCpuSpeedForTesting } from "./motherboard"
 import { memGet24, getTextPageAsString } from "./memory"
 import { iigsADB } from "./iigs_adb"
 import { doSetEmuDriveNewData } from "./devices/drivestate"
@@ -6,6 +6,7 @@ import { getIwmReadStats, resetIwmReadStats, type IwmReadStats } from "./devices
 import { RUN_MODE } from "../common/utility"
 import { setIsTesting } from "./worker2main"
 import * as fs from "fs"
+import { getDiskFixtureFilename, readDiskFixture } from "../test/disk_fixture"
 
 // Bug 3 regression: the IIgs Ctrl-Reset signature ($03F2-$03F4) is written
 // twice during a cold boot. The ROM device scan initially writes the warm
@@ -29,9 +30,9 @@ import * as fs from "fs"
 // *_during_boot cases pin the mid-boot warm-ADB/warm-signature behavior.
 
 const DISK_525_PATH =
-  process.env.GS_RESET_SIG_525_PATH || "public/disks/A2DeskTop-VERA.po"
+  process.env.GS_RESET_SIG_525_PATH || "public/disks/A2DeskTop-VERA.po.zip"
 const DISK_35_PATH =
-  process.env.GS_RESET_SIG_35_PATH || "public/disks/Tass Times.2mg"
+  process.env.GS_RESET_SIG_35_PATH || "public/disks/Tass Times.2mg.zip"
 const HAS_525 = fs.existsSync(DISK_525_PATH)
 const HAS_35 = fs.existsSync(DISK_35_PATH)
 
@@ -79,12 +80,12 @@ const clearMedia = () => {
 }
 
 const mount = (index: number, filename: string) => {
-  const diskData = new Uint8Array(fs.readFileSync(filename))
+  const diskData = readDiskFixture(filename)
   expect(doSetEmuDriveNewData({
     index,
     hardDrive: false,
     drive: index % 2 === 0 ? 1 : 2,
-    filename: filename.replace(/^.*[\\/]/, ""),
+    filename: getDiskFixtureFilename(filename),
     status: "",
     motorRunning: false,
     diskHasChanges: false,

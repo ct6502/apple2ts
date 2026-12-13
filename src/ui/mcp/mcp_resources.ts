@@ -36,16 +36,16 @@ const DISK_CATALOG = [
   },
   { name: "Pitch Dark", filename: "https://github.com/anomixer/pitch-dark/releases/download/R6/Pitch_Dark.hdv.zip", path: "https://github.com/anomixer/pitch-dark/releases/download/R6/Pitch_Dark.hdv.zip", type: "game", description: "Interactive fiction adventure" },
   { name: "Aztec", filename: "Aztec.woz", path: "disks/Aztec.woz", type: "game", description: "Adventure game exploring Aztec pyramid" },
-  { name: "Eamon", filename: "Eamon%201.po", path: "disks/Eamon%201.po", type: "game", description: "Text adventure RPG system" },
+  { name: "Eamon", filename: "Eamon%201.po.zip", path: "disks/Eamon%201.po.zip", type: "game", description: "Text adventure RPG system" },
   { name: "MECC Inspector", filename: "MECC-Inspector.woz", path: "disks/MECC-Inspector.woz", type: "educational", description: "Educational detective game" },
   { name: "MousePaint", filename: "MousePaint.woz", path: "disks/MousePaint.woz", type: "application", description: "Graphics drawing program" },
-  { name: "Nox Archaist Demo", filename: "Nox%20Archaist%20Demo.hdv", path: "disks/Nox%20Archaist%20Demo.hdv", type: "game", description: "Modern RPG demo with enhanced graphics" },
+  { name: "Nox Archaist Demo", filename: "Nox%20Archaist%20Demo.hdv.zip", path: "disks/Nox%20Archaist%20Demo.hdv.zip", type: "game", description: "Modern RPG demo with enhanced graphics" },
   { name: "Olympic Decathlon", filename: "Olympic%20Decathlon.woz", path: "disks/Olympic%20Decathlon.woz", type: "game", description: "Sports game featuring 10 Olympic events" },
-  { name: "Print Shop Color", filename: "Print%20Shop%20Color.po", path: "disks/Print%20Shop%20Color.po", type: "application", description: "Desktop publishing and greeting card maker" },
-  { name: "ProDOS 2.4.3", filename: "ProDOS%202.4.3.po", path: "disks/ProDOS%202.4.3.po", type: "system", description: "ProDOS operating system disk" },
-  { name: "Robotron", filename: "Robotron4Joy.po", path: "disks/Robotron4Joy.po", type: "game", description: "Arcade shooter adapted for joystick control" },
-  { name: "Ultima IV", filename: "Ultima%20IV.hdv", path: "disks/Ultima%20IV.hdv", type: "game", description: "Classic RPG - Quest of the Avatar (hard disk image)" },
-  { name: "Ultima V", filename: "Ultima%20V.hdv", path: "disks/Ultima%20V.hdv", type: "game", description: "Classic RPG - Warriors of Destiny (hard disk image)" },
+  { name: "Print Shop Color", filename: "Print%20Shop%20Color.po.zip", path: "disks/Print%20Shop%20Color.po.zip", type: "application", description: "Desktop publishing and greeting card maker" },
+  { name: "ProDOS 2.4.3", filename: "ProDOS%202.4.3.po.zip", path: "disks/ProDOS%202.4.3.po.zip", type: "system", description: "ProDOS operating system disk" },
+  { name: "Robotron", filename: "Robotron4Joy.po.zip", path: "disks/Robotron4Joy.po.zip", type: "game", description: "Arcade shooter adapted for joystick control" },
+  { name: "Ultima IV", filename: "Ultima%20IV.hdv.zip", path: "disks/Ultima%20IV.hdv.zip", type: "game", description: "Classic RPG - Quest of the Avatar (hard disk image)" },
+  { name: "Ultima V", filename: "Ultima%20V.hdv.zip", path: "disks/Ultima%20V.hdv.zip", type: "game", description: "Classic RPG - Warriors of Destiny (hard disk image)" },
 ]
 
 /**

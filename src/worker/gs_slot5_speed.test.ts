@@ -14,6 +14,7 @@ import { s6502 } from "./instructions"
 import { RUN_MODE } from "../common/utility"
 import { setIsTesting } from "./worker2main"
 import * as fs from "fs"
+import { readDiskFixture } from "../test/disk_fixture"
 
 // Regression for "the built-in 3.5" drive also feels a bit slow" (team task-15,
 // the slot-5 half; the slot-6 5.25" half landed as gs_slot6_speed.test.ts).
@@ -55,7 +56,7 @@ import * as fs from "fs"
 // unchanged - every run consumes the same 47 revolutions and stops at the same
 // quarter track - and the unaccelerated boot keeps its original 747 frames,
 // which is what pins the change to the waits and not to the drive model.
-const DISK_PATH = "public/disks/Eamon 1.po"
+const DISK_PATH = "public/disks/Eamon 1.po.zip"
 const DISK_INDEX = 4 // slot 5, drive 1
 const BANNER = /Eamon Adventurer's Guild|Hawkhaven Drive/i
 // The banner page is reached, not the finished program: the boot is what the
@@ -110,7 +111,7 @@ const boot = (accelerated: boolean): BootResult => {
     motorRunning: false,
     diskHasChanges: false,
     isWriteProtected: false,
-    diskData: new Uint8Array(fs.readFileSync(DISK_PATH)),
+    diskData: readDiskFixture(DISK_PATH),
     lastAppleWriteTime: 0,
     cloudData: null,
     writableFileHandle: null,

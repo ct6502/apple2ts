@@ -6,9 +6,11 @@ import { MAX_DRIVES } from "../../../common/utility"
 // handleSetDiskFromFile() rerouted the image to the default drive - which is why
 // "Insert Blank Disk" on S5 used to insert blank.woz into S6D1 instead.
 // The 3.5" bays get their own empty 800 KB ProDOS image, so the blank disk lands
-// in the drive that was actually clicked and the panel shows blank.2mg.
+// in the drive that was actually clicked and the panel shows blank.2mg. The image
+// ships compressed (<name>.2mg.zip); handleSetDiskFromFile() unzips it and the
+// bay sees the inner blank.2mg.
 export const BLANK_525_DISK = "blank.woz"
-export const BLANK_35_DISK = "blank.2mg"
+export const BLANK_35_DISK = "blank.2mg.zip"
 
 export const getBlankDiskFilename = (driveIndex: number) =>
   driveIndex >= 4 && driveIndex < MAX_DRIVES ? BLANK_35_DISK : BLANK_525_DISK

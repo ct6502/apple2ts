@@ -3,16 +3,16 @@ import { doSetEmuDriveNewData, getDriveBitstreamByIndex, getDriveStateByIndex } 
 import { iwmReset525PendingWrites } from "./devices/diskdata"
 import { memGet, memSet } from "./memory"
 import { s6502 } from "./instructions"
-import * as fs from "fs"
+import { readDiskFixture } from "../test/disk_fixture"
 import { setIsTesting } from "./worker2main"
 
-const DISK_PATH = process.env.GS_IWM_525_WRITE_DISK || "public/disks/A2DeskTop-VERA.po"
+const DISK_PATH = process.env.GS_IWM_525_WRITE_DISK || "public/disks/A2DeskTop-VERA.po.zip"
 
 const mount = () => {
   expect(doSetEmuDriveNewData({
     index: 2, hardDrive: false, drive: 1, filename: "A2DeskTop-VERA.po", status: "",
     motorRunning: false, diskHasChanges: false, isWriteProtected: false,
-    diskData: new Uint8Array(fs.readFileSync(DISK_PATH)), lastAppleWriteTime: 0,
+    diskData: readDiskFixture(DISK_PATH), lastAppleWriteTime: 0,
     cloudData: null, writableFileHandle: null, lastLocalFileWriteTime: 0,
   } as DriveProps)).toBe(true)
 }

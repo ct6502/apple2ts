@@ -3,7 +3,7 @@ import { memory, megaIIAux } from "./memory"
 import { doSetEmuDriveNewData, getDriveDataByIndex, getDriveStateByIndex } from "./devices/drivestate"
 import { RUN_MODE } from "../common/utility"
 import { setIsTesting } from "./worker2main"
-import * as fs from "fs"
+import { readDiskFixture } from "../test/disk_fixture"
 
 // Diagnostic (not an assertion of success): boot an ordinary 5.25" ProDOS
 // floppy on the Apple IIgs through the built-in IWM and report how far it got.
@@ -12,14 +12,14 @@ import * as fs from "fs"
 // device!", strobes the stepper lines, enables the motor and consumes real
 // 6-and-2 nibbles out of the data register. It has NOT yet found the boot
 // volume, so the IIgs floppy boot is still incomplete - see AGENTS.md.
-const PO_PATH = process.env.GSFLOPPY_PO || "public/disks/A2DeskTop-VERA.po"
+const PO_PATH = process.env.GSFLOPPY_PO || "public/disks/A2DeskTop-VERA.po.zip"
 
 test(`Apple IIgs slot 6 5.25" floppy IWM diagnostic: ${PO_PATH}`, () => {
   jest.useFakeTimers()
   setIsTesting()
   try {
     doSetMachineName("APPLE2GS")
-    const data = fs.readFileSync(PO_PATH)
+    const data = readDiskFixture(PO_PATH)
     const props: DriveProps = {
       index: 2,
       hardDrive: false,

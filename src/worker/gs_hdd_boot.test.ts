@@ -2,7 +2,7 @@ import { doSetMachineName, doSetRunMode, doBoot, resetCpuSpeedForTesting, getCPU
 import { doSetEmuDriveNewData } from "./devices/drivestate"
 import { RUN_MODE } from "../common/utility"
 import { setIsTesting } from "./worker2main"
-import * as fs from "fs"
+import { readDiskFixture } from "../test/disk_fixture"
 import * as path from "path"
 
 test("Apple IIgs Slot 7 Hard Drive boot", () => {
@@ -12,8 +12,8 @@ test("Apple IIgs Slot 7 Hard Drive boot", () => {
     doSetMachineName("APPLE2GS")
 
     // Mount A2DeskTop-VERA.hdv in Slot 7 Drive 1
-    const hdvPath = path.join(__dirname, "..", "..", "public", "disks", "A2DeskTop-VERA.hdv")
-    const data = fs.readFileSync(hdvPath)
+    const hdvPath = path.join(__dirname, "..", "..", "public", "disks", "A2DeskTop-VERA.hdv.zip")
+    const data = readDiskFixture(hdvPath)
     const props: DriveProps = {
       index: 0,
       hardDrive: true,

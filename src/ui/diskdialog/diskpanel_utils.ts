@@ -121,7 +121,9 @@ const restoreCachedVtocType = (item: DiskCollectionItem) => {
   }
   if (item.vtocType !== undefined) return
   const url = getPrimaryDiskUrl(item)
-  if (url.toLowerCase().split(/[?#]/)[0].endsWith(".hdv")) {
+  // Bundled images are zipped (<name>.hdv.zip); the inner name is the image, so
+  // match both spellings before falling back to the download-based VTOC pass.
+  if (/\.hdv(?:\.zip)?$/i.test(url.toLowerCase().split(/[?#]/)[0])) {
     item.vtocType = "prodos"
     item.vtocVersion = VTOC_REFRESH
     return
@@ -471,7 +473,10 @@ export const getExportFilename = (diskCollectionItem: DiskCollectionItem, buffer
 
   const primaryUrl = getPrimaryDiskUrl(diskCollectionItem)
   const rawName = primaryUrl.split("/").pop() || diskCollectionItem.title || "disk"
-  const decodedName = decodeURIComponent(rawName)
+  // The bundled images are <name>.<ext>.zip, and the buffer has already been
+  // decompressed by the time this is called, so the exported disk keeps the
+  // inner image name instead of inheriting a misleading .zip suffix.
+  const decodedName = decodeURIComponent(rawName).replace(/\.zip$/i, "")
   if (decodedName.includes(".")) {
     return decodedName
   }

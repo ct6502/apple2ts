@@ -6,6 +6,7 @@ import { memory, memGet24 } from "./memory"
 import { RUN_MODE } from "../common/utility"
 import { setIsTesting } from "./worker2main"
 import * as fs from "fs"
+import { readDiskFixture } from "../test/disk_fixture"
 
 // Regression test for the Apple IIgs 5.25" floppy boot.
 //
@@ -22,7 +23,7 @@ import * as fs from "fs"
 // signature ($00/$E0/$45) leads back into the scan and finds the new disk.
 //
 // Both boot scenarios below must reach the ProDOS screen.
-const PO_PATH = process.env.GSFLOPPY_PO || "public/disks/A2DeskTop-VERA.po"
+const PO_PATH = process.env.GSFLOPPY_PO || "public/disks/A2DeskTop-VERA.po.zip"
 
 const mkProps = (index: number): DriveProps => ({
   index,
@@ -33,7 +34,7 @@ const mkProps = (index: number): DriveProps => ({
   motorRunning: false,
   diskHasChanges: false,
   isWriteProtected: false,
-  diskData: new Uint8Array(fs.readFileSync(PO_PATH)),
+  diskData: readDiskFixture(PO_PATH),
   lastAppleWriteTime: 0,
   cloudData: null,
   writableFileHandle: null,

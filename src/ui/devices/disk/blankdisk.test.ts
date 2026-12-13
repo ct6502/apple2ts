@@ -1,16 +1,16 @@
-import fs from "node:fs"
+import { readDiskFixture } from "../../../test/disk_fixture"
 import path from "node:path"
 import { canDriveTakeImage, is2ImgWriteProtected, isThreePointFiveInchImage } from "../../../common/utility"
 import { classifyImageKind, stripTwoImgHeader } from "../../../common/prodos_hdv"
 import { getBlankDiskFilename } from "./blankdisk"
 
 const diskDir = path.resolve(__dirname, "../../../../public/disks")
-const readDisk = (name: string) => new Uint8Array(fs.readFileSync(path.join(diskDir, name)))
+const readDisk = (name: string) => readDiskFixture(path.join(diskDir, name))
 
 describe("getBlankDiskFilename", () => {
   it("gives the IIgs slot-5 bays a 3.5\" image", () => {
-    expect(getBlankDiskFilename(4)).toBe("blank.2mg")
-    expect(getBlankDiskFilename(5)).toBe("blank.2mg")
+    expect(getBlankDiskFilename(4)).toBe("blank.2mg.zip")
+    expect(getBlankDiskFilename(5)).toBe("blank.2mg.zip")
   })
 
   it("keeps the 5.25\" welcome disk for the slot-6 and slot-7 bays", () => {
@@ -23,7 +23,7 @@ describe("getBlankDiskFilename", () => {
 
 describe("blank disk images", () => {
   it("blank.2mg is an unlocked, bootable ProDOS 2.4.3 volume on 800 KB media", () => {
-    const raw = readDisk("blank.2mg")
+    const raw = readDisk("blank.2mg.zip")
     const payload = stripTwoImgHeader(raw)
     expect(isThreePointFiveInchImage("blank.2mg", raw.length)).toBe(true)
     expect(is2ImgWriteProtected(raw)).toBe(false)
@@ -42,7 +42,7 @@ describe("blank disk images", () => {
   })
 
   it("only a slot-5 bay accepts blank.2mg, and only a slot-6 bay accepts blank.woz", () => {
-    const raw = readDisk("blank.2mg")
+    const raw = readDisk("blank.2mg.zip")
     expect(canDriveTakeImage(4, "blank.2mg", raw.length, true)).toBe(true)
     expect(canDriveTakeImage(5, "blank.2mg", raw.length, true)).toBe(true)
     expect(canDriveTakeImage(2, "blank.2mg", raw.length, true)).toBe(false)
