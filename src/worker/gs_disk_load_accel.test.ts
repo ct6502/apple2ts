@@ -17,7 +17,7 @@ import { Status816 } from "./cpu65816"
 import { getMachineProfile, getProfileCyclesPerRefresh } from "../common/machine_profile"
 import { RUN_MODE } from "../common/utility"
 import { setIsTesting } from "./worker2main"
-import * as fs from "fs"
+import { readDiskFixture } from "../test/disk_fixture"
 
 // Regression for the GS-only Aztec 5.25" loader delay acceleration.
 //
@@ -28,7 +28,7 @@ import * as fs from "fs"
 // $BDAB continuation, so the emulator fast-forwards exactly those cycles and
 // resumes at $BDAB. The signature, motor and mounted-media checks keep this
 // GS-only. The cycle formula is pinned against the measured 99DF span.
-const PO_PATH = "public/disks/A2DeskTop-VERA.po"
+const PO_PATH = "public/disks/A2DeskTop-VERA.po.zip"
 const SIGNATURE = [
   0xA0, 0x12, 0x88, 0xD0, 0xFD, 0xE6, 0x46, 0xD0, 0xF7, 0xE6, 0x47, 0xD0, 0xF3,
 ]
@@ -42,7 +42,7 @@ const mkProps = (index: number): DriveProps => ({
   motorRunning: false,
   diskHasChanges: false,
   isWriteProtected: false,
-  diskData: new Uint8Array(fs.readFileSync(PO_PATH)),
+  diskData: readDiskFixture(PO_PATH),
   lastAppleWriteTime: 0,
   cloudData: null,
   writableFileHandle: null,

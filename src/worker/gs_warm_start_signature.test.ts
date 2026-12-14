@@ -9,6 +9,7 @@ import { RUN_MODE } from "../common/utility"
 import { setIsTesting, getSpeakerClickCount, resetSpeakerClickCount } from "./worker2main"
 import type { CPU65816 } from "./cpu65816"
 import * as fs from "fs"
+import { getDiskFixtureFilename, readDiskFixture } from "../test/disk_fixture"
 
 // Bug 4 regression: the Apple II/IIgs Programmer's Guide defines the warm-start
 // signature at $03F2-$03F4. $03F2/$03F3 are the little-endian warm target and
@@ -25,7 +26,7 @@ import * as fs from "fs"
 // warm path (FF:FADB LDY #3 / JMP FEE6), so doReset leaves it to the ROM. The
 // reset beep is part of that same skipped ROM handler, so a warm start must
 // replay the ROM's tone itself.
-const PRODOS_DISK = "public/disks/Eamon 1.po"
+const PRODOS_DISK = "public/disks/Eamon 1.po.zip"
 const DOS33_DISK = process.env.GS_DOS33_PATH
   || "C:\\dev\\emu\\ap2\\Apple DOS 3.3 August 1980.dsk"
 const HAS_PRODOS = fs.existsSync(PRODOS_DISK)
@@ -66,12 +67,12 @@ const clearMedia = () => {
   }
 }
 const mount = (index: number, filename: string) => {
-  const diskData = new Uint8Array(fs.readFileSync(filename))
+  const diskData = readDiskFixture(filename)
   expect(doSetEmuDriveNewData({
     index,
     hardDrive: false,
     drive: index % 2 === 0 ? 1 : 2,
-    filename: filename.replace(/^.*[\\/]/, ""),
+    filename: getDiskFixtureFilename(filename),
     status: "",
     motorRunning: false,
     diskHasChanges: false,

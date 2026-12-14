@@ -10,7 +10,7 @@ import { memGet } from "./memory"
 import { s6502 } from "./instructions"
 import { RUN_MODE } from "../common/utility"
 import { setIsTesting } from "./worker2main"
-import * as fs from "fs"
+import { readDiskFixture } from "../test/disk_fixture"
 
 // Regression for "ProDOS boots fine but disk work is much slower on the IIgs
 // once ProDOS is running" (team task-14, the ProDOS half of the slot-6 report).
@@ -49,7 +49,7 @@ import * as fs from "fs"
 // further second of machine time (gssquared IWM2::mark_cycles_turnoff, already
 // modelled by memory.ts' iwmEnblAsserted()). Honouring that holdover in the 5.25"
 // read gate is the one-line fix; the numbers above are this test's baseline.
-const PRODOS_PATH = "public/disks/ProDOS 2.4.3.po"
+const PRODOS_PATH = "public/disks/ProDOS 2.4.3.po.zip"
 // PRODOS' boot screen prints the volume's drive/slot line once it is in control.
 const MARKER = "S6,D1:"
 // Frames the classic II needs for this boot; also the baseline for the IIgs bound.
@@ -64,7 +64,7 @@ const mkProps = (index: number): DriveProps => ({
   motorRunning: false,
   diskHasChanges: false,
   isWriteProtected: true,
-  diskData: new Uint8Array(fs.readFileSync(PRODOS_PATH)),
+  diskData: readDiskFixture(PRODOS_PATH),
   lastAppleWriteTime: 0,
   cloudData: null,
   writableFileHandle: null,

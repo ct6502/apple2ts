@@ -4655,11 +4655,32 @@ const overwriteProDosFileData = (
 // can't be loaded, or a file is missing or a different size, the base 2.0.3 version is kept.
 const upgradeBaseProDosToLatest = async (hdv: Uint8Array, dirBlocks: number[]): Promise<void> => {
   const UPGRADE_FILE_NAMES = ["PRODOS", "BASIC.SYSTEM"]
-  let upgradeSource: Uint8Array
+  let upgradeSource: Uint8Array | undefined
   try {
-    const response = await fetch("disks/ProDOS%202.4.3.po")
-    if (!response.ok) return
-    upgradeSource = new Uint8Array(await response.arrayBuffer())
+    // ProDOS 2.4.3.po ships zipped to keep the deployed bundle small (Cloudflare
+    // Pages rejects over-size assets); the plain .po stays as a fallback for
+    // deployments that still serve it. The inner .po is what the extractor needs.
+    const upgradeImages = ["disks/ProDOS%202.4.3.po.zip", "disks/ProDOS%202.4.3.po"]
+    let lastError: unknown
+    for (const sourceUrl of upgradeImages) {
+      try {
+        const response = await fetch(sourceUrl)
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        const data = new Uint8Array(await response.arrayBuffer())
+        if (sourceUrl.endsWith(".zip")) {
+          const files = unzipSync(data)
+          const image = Object.entries(files).find(([name]) => name.toLowerCase().endsWith(".po"))?.[1]
+          if (!image) throw new Error("ProDOS 2.4.3.po was not found in archive")
+          upgradeSource = image
+        } else {
+          upgradeSource = data
+        }
+        break
+      } catch (error) {
+        lastError = error
+      }
+    }
+    if (!upgradeSource) throw lastError ?? new Error("ProDOS 2.4.3 image unavailable")
   } catch {
     return
   }
@@ -4689,9 +4710,10 @@ export const buildProDosHdv = async (
   let hdv = prodos243Base
   if (!hdv) {
     try {
-      const baseImages = typeof window !== "undefined" && /\.pages\.dev$/i.test(window.location.hostname)
-        ? ["disks/dosmaster18.zip", "disks/dosmaster18.po"]
-        : ["disks/dosmaster18.po", "disks/dosmaster18.zip"]
+      // The base image ships as the compact zip: the plain 32 MiB .po is not part of
+      // the build (Cloudflare Pages rejects assets over 25 MiB), so try the zip first
+      // everywhere and keep the .po as a fallback for deployments that still serve it.
+      const baseImages = ["disks/dosmaster18.zip", "disks/dosmaster18.po"]
       let lastError: unknown
 
       for (const dosMasterBase of baseImages) {

@@ -32,7 +32,7 @@ export const newReleases: DiskCollectionItem[] = [
     title: "Undead Demo",
     lastUpdated: new Date("9/10/2024"),
     imageUrl: "disks/Undead%20Demo.png",
-    diskUrl: "UNDEAD_DEMO.po",
+    diskUrl: "UNDEAD_DEMO.po.zip",
     detailsUrl: "https://www.kickstarter.com/projects/8-bit-shack/undead-a-new-apple-role-player-game?utm_source=a2central",
     fileSize: 819200,
     exportDisabled: true
@@ -89,7 +89,7 @@ export const newReleases: DiskCollectionItem[] = [
   {
     type: "new",
     title: "Sean's Garage Giveaway - demo",
-    diskUrl: "GarageGiveaway-Demo.po",
+    diskUrl: "GarageGiveaway-Demo.po.zip",
     imageUrl: "disks/GarageGiveaway.png",
     helpFile: "GarageGiveaway.txt",
     detailsUrl: "https://www.8bitshack.net/seans-garage-giveaway",

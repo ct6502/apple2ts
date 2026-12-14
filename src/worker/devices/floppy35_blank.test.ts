@@ -1,4 +1,4 @@
-import * as fs from "fs"
+import { readDiskFixture } from "../../test/disk_fixture"
 import { doSetEmuDriveNewData, getDriveDataByIndex, getDriveStateByIndex } from "./drivestate"
 import { doSetMachineName, doSetRunMode, doSetSpeedMode, resetCpuSpeedForTesting } from "../motherboard"
 import { getTextPageAsString } from "../memory"
@@ -11,12 +11,12 @@ import { RUN_MODE } from "../../common/utility"
 // drive panel keeps showing blank.2mg in S5 instead of rerouting the image, and
 // it carries the same ProDOS 2.4.3 startup volume as the 5.25" blank.woz so the
 // bay still boots to Applesoft and can hold files.
-const DISK_PATH = "public/disks/blank.2mg"
+const DISK_PATH = "public/disks/blank.2mg.zip"
 
 const mountBlank = () => doSetEmuDriveNewData({
   index: 4, hardDrive: false, drive: 1, filename: "blank.2mg", status: "",
   motorRunning: false, diskHasChanges: false, isWriteProtected: false,
-  diskData: new Uint8Array(fs.readFileSync(DISK_PATH)),
+  diskData: readDiskFixture(DISK_PATH),
   lastAppleWriteTime: 0, cloudData: null,
   writableFileHandle: null, lastLocalFileWriteTime: 0,
 } as DriveProps)

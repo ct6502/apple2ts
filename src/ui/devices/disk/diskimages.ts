@@ -22,7 +22,7 @@ export const diskImages: DiskCollectionItem[] = [
   },
   {
     title: "Eamon",
-    diskUrl: "Eamon%201.po",
+    diskUrl: "Eamon%201.po.zip",
     helpFile: "Eamon 1.txt",
     imageUrl: "disks/Eamon%201.png",
     detailsUrl: "https://eamon.wiki/Source:Eamon_Player%27s_Manual_(revised)",
@@ -56,7 +56,7 @@ export const diskImages: DiskCollectionItem[] = [
   },
   {
     title: "Nox Archaist Demo",
-    diskUrl: "Nox%20Archaist%20Demo.hdv",
+    diskUrl: "Nox%20Archaist%20Demo.hdv.zip",
     imageUrl: "disks/Nox%20Archaist%20Demo.png",
     detailsUrl: "https://noxarchaist.com",
     type: "builtin",
@@ -74,7 +74,7 @@ export const diskImages: DiskCollectionItem[] = [
   },
   {
     title: "Print Shop Color",
-    diskUrl: "Print%20Shop%20Color.po",
+    diskUrl: "Print%20Shop%20Color.po.zip",
     imageUrl: "disks/Print%20Shop%20Color.png",
     type: "builtin",
     lastUpdated: new Date(0),
@@ -82,7 +82,7 @@ export const diskImages: DiskCollectionItem[] = [
   },
   {
     title: "ProDOS 2.4.3",
-    diskUrl: "ProDOS%202.4.3.po",
+    diskUrl: "ProDOS%202.4.3.po.zip",
     imageUrl: "disks/ProDOS%202.4.3.png",
     detailsUrl: "https://prodos8.com/",
     type: "builtin",
@@ -91,7 +91,7 @@ export const diskImages: DiskCollectionItem[] = [
   },
   {
     title: "Robotron",
-    diskUrl: "Robotron4Joy.po",
+    diskUrl: "Robotron4Joy.po.zip",
     imageUrl: "disks/Robotron4Joy.png",
     detailsUrl: "https://groups.google.com/g/comp.sys.apple2/c/2xlihijn82o/",
     type: "builtin",
@@ -137,7 +137,7 @@ export const diskImages: DiskCollectionItem[] = [
   },
   {
     title: "Tass Times in Tonetown",
-    diskUrl: "Tass Times.2mg",
+    diskUrl: "Tass Times.2mg.zip",
     imageUrl: "disks/Tass%20Times.png",
     detailsUrl: "https://www.mobygames.com/game/90/tass-times-in-tonetown/",
     type: "builtin",
@@ -161,7 +161,7 @@ export const diskImages: DiskCollectionItem[] = [
   },
   {
     title: "Ultima IV",
-    diskUrl: "Ultima%20IV.hdv",
+    diskUrl: "Ultima%20IV.hdv.zip",
     imageUrl: "disks/Ultima%20IV.png",
     detailsUrl: "https://wiki.ultimacodex.com/wiki/Ultima_IV:_Quest_of_the_Avatar",
     type: "builtin",
@@ -170,7 +170,7 @@ export const diskImages: DiskCollectionItem[] = [
   },
   {
     title: "Ultima V",
-    diskUrl: "Ultima%20V.hdv",
+    diskUrl: "Ultima%20V.hdv.zip",
     imageUrl: "disks/Ultima%20V.png",
     detailsUrl: "https://wiki.ultimacodex.com/wiki/Ultima_V:_Warriors_of_Destiny",
     type: "builtin",
@@ -197,7 +197,7 @@ export const internalDiskResources = [
   },
   {
     // The 3.5" blank disk used by the IIgs slot-5 bays; see blankdisk.ts.
-    diskUrl: "blank.2mg",
+    diskUrl: "blank.2mg.zip",
     helpFile: "blank35.txt"
   }
 ]

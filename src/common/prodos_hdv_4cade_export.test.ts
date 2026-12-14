@@ -14,6 +14,7 @@ jest.mock("./four_cade_prelaunch", () => ({
 import fs from "fs"
 import path from "path"
 import { TextEncoder } from "util"
+import { unzipSync } from "fflate"
 import { buildProDosHdv, preprocessInputFilesForMenu } from "./prodos_hdv"
 
 Object.defineProperty(global, "TextEncoder", { configurable: true, value: TextEncoder })
@@ -86,9 +87,9 @@ describe("4cade HDV export failures", () => {
 
   test("retains a failed title in the generated HDV menu", async () => {
     mockFetchDisk.mockRejectedValue(new Error("HTTP 503"))
-    const base = new Uint8Array(fs.readFileSync(
-      path.resolve(__dirname, "../../public/disks/dosmaster18.po"),
-    ))
+    const base = unzipSync(fs.readFileSync(
+      path.resolve(__dirname, "../../public/disks/dosmaster18.zip"),
+    ))["dosmaster18.po"]
 
     const hdv = await buildProDosHdv(inputFiles, "APPLE2TS", base, [
       { ...menuEntry, filename: "FAILED", screenshotData: new Uint8Array([1]) },

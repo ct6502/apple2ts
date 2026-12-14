@@ -4,7 +4,7 @@ import { SWITCHES } from "./softswitches"
 import { doSetEmuDriveNewData } from "./devices/drivestate"
 import { RUN_MODE } from "../common/utility"
 import { setIsTesting } from "./worker2main"
-import * as fs from "fs"
+import { readDiskFixture } from "../test/disk_fixture"
 import * as path from "path"
 
 test("Apple IIgs boots ProDOS 8 and A2DeskTop from Slot 7 hard drive into DHIRES", () => {
@@ -13,8 +13,8 @@ test("Apple IIgs boots ProDOS 8 and A2DeskTop from Slot 7 hard drive into DHIRES
   try {
     doSetMachineName("APPLE2GS")
 
-    const hdvPath = path.join(__dirname, "..", "..", "public", "disks", "A2DeskTop-VERA.hdv")
-    const data = fs.readFileSync(hdvPath)
+    const hdvPath = path.join(__dirname, "..", "..", "public", "disks", "A2DeskTop-VERA.hdv.zip")
+    const data = readDiskFixture(hdvPath)
     const props: DriveProps = {
       index: 0,
       hardDrive: true,

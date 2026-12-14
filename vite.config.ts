@@ -2,7 +2,7 @@ import { defineConfig, type Plugin } from "vite"
 import react from "@vitejs/plugin-react"
 import { execFile } from "node:child_process"
 import { promisify } from "node:util"
-import { readFile, rm, writeFile } from "node:fs/promises"
+import { readFile, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import {
   APP_DESCRIPTION,
@@ -92,23 +92,13 @@ const demoZooDirectPlugin: Plugin = {
   }
 }
 
-const cloudflarePagesAssetCleanup: Plugin = {
-  name: "cloudflare-pages-asset-cleanup",
-  async closeBundle() {
-    if (process.env.VITE_DEMOZOO_ENABLED !== "true" && process.env.CF_PAGES !== "1") return
-    // Cloudflare Pages rejects individual assets larger than 25 MiB. This
-    // development disk image is replaced by the compact zip in the DemoZoo deployment.
-    await rm(resolve("dist/disks/dosmaster18.po"), { force: true })
-  }
-}
-
 export default defineConfig(({ command }) => {
   // A local dev server serves one checkout, not one deployed site, so expose
   // both machine families. A production build still filters in app_target.ts.
   const isLocalDevServer = command === "serve"
   return {
   base: "./",  // This makes all paths relative
-  plugins: [react(), appTargetMetadataPlugin, demoZooDirectPlugin, cloudflarePagesAssetCleanup,
+  plugins: [react(), appTargetMetadataPlugin, demoZooDirectPlugin,
     // Uncomment all these lines to enable HTTPS for localhost
     // basicSsl({
     //   /** name of certification */

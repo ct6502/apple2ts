@@ -38,7 +38,30 @@ jest.mock("./screenshot_utils", () => ({
 }))
 
 import { RUN_MODE } from "../../common/utility"
-import { createHdv, DISK_COLLECTION_ITEM_TYPE, getExportBadgeInfo, getMultiDiskConfigFromItem, getPrimaryDiskUrl, loadDisk, loadDiskIntoDrive } from "./diskpanel_utils"
+import { createHdv, DISK_COLLECTION_ITEM_TYPE, getExportBadgeInfo, getExportFilename, getMultiDiskConfigFromItem, getPrimaryDiskUrl, loadDisk, loadDiskIntoDrive } from "./diskpanel_utils"
+
+describe("getExportFilename", () => {
+  const buffer = new Uint8Array(819200)
+
+  test("strips the archive suffix from a bundled zip disk", () => {
+    const item = { diskUrl: "Eamon%201.po.zip", title: "Eamon" } as DiskCollectionItem
+    expect(getExportFilename(item, buffer)).toBe("Eamon 1.po")
+  })
+
+  test("keeps a plain image name unchanged", () => {
+    const item = { diskUrl: "Ultima%20IV.hdv", title: "Ultima IV" } as DiskCollectionItem
+    expect(getExportFilename(item, buffer)).toBe("Ultima IV.hdv")
+  })
+
+  test("prefers the cloud file name", () => {
+    const item = {
+      diskUrl: "x.zip",
+      title: "X",
+      cloudData: { fileName: "Cloud Disk.po" },
+    } as DiskCollectionItem
+    expect(getExportFilename(item, buffer)).toBe("Cloud Disk.po")
+  })
+})
 
 describe("loadDisk", () => {
   const disk = {

@@ -15,19 +15,19 @@ import { iigsADB } from "./iigs_adb"
 import { setKeyboardState } from "./devices/keyboard"
 import { RUN_MODE } from "../common/utility"
 import { setIsTesting } from "./worker2main"
-import * as fs from "fs"
+import { getDiskFixtureFilename, readDiskFixture } from "../test/disk_fixture"
 
 const BOOT_FRAMES = 900
 const HOLD_FRAMES = 120
 
 const mountProDOS = () => {
-  const filename = "public/disks/ProDOS 2.4.3.po"
-  const diskData = new Uint8Array(fs.readFileSync(filename))
+  const filename = "public/disks/ProDOS 2.4.3.po.zip"
+  const diskData = readDiskFixture(filename)
   expect(doSetEmuDriveNewData({
     index: 4,
     hardDrive: false,
     drive: 1,
-    filename: filename.replace(/^.*[\\/]/, ""),
+    filename: getDiskFixtureFilename(filename),
     status: "",
     motorRunning: false,
     diskHasChanges: false,

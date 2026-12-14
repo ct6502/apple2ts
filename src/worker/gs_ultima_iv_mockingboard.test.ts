@@ -4,9 +4,9 @@ import { doSetEmuDriveNewData } from "./devices/drivestate"
 import { DEFAULT_SLOT_CONFIG_GS, RUN_MODE } from "../common/utility"
 import { setIsTesting } from "./worker2main"
 import { setKeyboardState } from "./devices/keyboard"
-import * as fs from "fs"
+import { readDiskFixture } from "../test/disk_fixture"
 
-const IMG = "public/disks/Ultima IV.hdv"
+const IMG = "public/disks/Ultima IV.hdv.zip"
 const advance = (n: number) => { for (let i = 0; i < n; i++) jest.advanceTimersByTime(17) }
 
 test("GS Ultima IV slot-4 Mockingboard activation does not crash", () => {
@@ -18,7 +18,7 @@ test("GS Ultima IV slot-4 Mockingboard activation does not crash", () => {
     doSetEmuDriveNewData({
       index: 0, hardDrive: true, drive: 1, filename: "Ultima IV.hdv", status: "",
       motorRunning: false, diskHasChanges: false, isWriteProtected: false,
-      diskData: new Uint8Array(fs.readFileSync(IMG)), lastAppleWriteTime: 0,
+      diskData: readDiskFixture(IMG), lastAppleWriteTime: 0,
       cloudData: null, writableFileHandle: null, lastLocalFileWriteTime: 0,
     } as DriveProps)
     doBoot()
