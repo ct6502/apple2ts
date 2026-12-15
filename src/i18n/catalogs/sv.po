@@ -1348,6 +1348,10 @@ msgctxt "collection.showApple2TSCollection"
 msgid "Show Apple2TS Collection"
 msgstr "Visa Apple2TS-samlingen"
 
+msgctxt "collection.showApple2GTSCollection"
+msgid "Show Apple2GTS Collection"
+msgstr ""
+
 msgctxt "collection.showNewReleases"
 msgid "Show new releases"
 msgstr "Visa nya utgåvor"
@@ -1379,6 +1383,10 @@ msgstr "Disken är en ny utgåva"
 msgctxt "collection.diskIsApple2TSCollection"
 msgid "Disk is part of the Apple2TS collection"
 msgstr "Disken ingår i Apple2TS-samlingen"
+
+msgctxt "collection.diskIsApple2GTSCollection"
+msgid "Disk is part of the Apple2GTS collection"
+msgstr ""
 
 msgctxt "collection.diskIsInternetArchive"
 msgid "Disk is part of the Internet Archive"
@@ -2277,6 +2285,10 @@ msgstr "Avsluta"
 msgctxt "retroControl.apple2tsCollection"
 msgid "Apple2TS Collection"
 msgstr "Apple2TS-samling"
+
+msgctxt "retroControl.apple2gtsCollection"
+msgid "Apple2GTS Collection"
+msgstr ""
 
 msgctxt "retroControl.newReleases"
 msgid "New Releases"

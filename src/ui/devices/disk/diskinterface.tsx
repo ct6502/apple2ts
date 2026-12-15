@@ -1,7 +1,7 @@
 import { DiskCollectionSortMode, setPreferenceDiskCollectionSort } from "../../localstorage"
 import { handleGetMachineName, handleGetSlotConfig, handleGetVeraSdStatus, handleSetVeraSdWriteProtected, passSetDriveProps } from "../../main2worker"
 import { CLOUD_SYNC, getCleanDiskFilename, getDefaultDiskDriveIndex, getPrimaryDiskUrl, machineHasThreeInchBay } from "../../../common/utility"
-import { getMachineCapabilities } from "../../../common/machine_profile"
+import { getMachineCapabilities, isGSMachine } from "../../../common/machine_profile"
 import {
   DISK_COLLECTION_ITEM_TYPE,
   TAB_INDEX,
@@ -22,6 +22,7 @@ import { isFileSystemApiSupported, showGlobalProgressModal } from "../../ui_util
 import type { RetroControlMetadata, RetroMenuContext, RetroResolvedControl } from "../../retro/retromenucontext"
 import { DiskBookmarks } from "./diskbookmarks"
 import { newReleases } from "./newreleases"
+import { isApple2gtsCollectionDisk } from "./apple2gtscollection"
 import { createRetroDemoZooControl } from "./demozoo_retro"
 import { createRetroInternetArchiveControl } from "./internetarchive_retro"
 import {
@@ -397,6 +398,11 @@ const collectionTabs = [
     id: "diskCollection.builtIn",
     index: TAB_INDEX.BUILT_IN,
     filter: (disk: DiskCollectionItem) => disk.type === DISK_COLLECTION_ITEM_TYPE.A2TS_ARCHIVE,
+  },
+  {
+    id: "diskCollection.apple2gts",
+    index: TAB_INDEX.APPLE2GTS_COLLECTION,
+    filter: isApple2gtsCollectionDisk,
   },
   {
     id: "diskCollection.newReleases",
@@ -910,6 +916,11 @@ const diskBindings: RetroControlBindings = {
   ...Object.fromEntries(collectionTabs.map(tab => [
     tab.id,
     {
+      // The Apple2GTS collection is IIgs-only hardware, so hide its tab on the
+      // classic machines instead of showing a list nothing there can boot.
+      isVisible: tab.id === "diskCollection.apple2gts"
+        ? () => isGSMachine(handleGetMachineName())
+        : undefined,
       submenuTitleValue: tab.index === TAB_INDEX.EXPORT
         ? (_runtime: RetroMenuContext, items: readonly RetroResolvedControl[] = [], values: number[] = []) =>
           getRetroExportHdvSize(items, values)

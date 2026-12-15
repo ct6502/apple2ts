@@ -23,7 +23,10 @@ export const testDiskImage = async (disk: string, address: number, minCycleCount
   if (fs.existsSync(filePath)) {
     data = fs.readFileSync(filePath)
   } else {
-    const url = `https://raw.githubusercontent.com/anomixer/apple2ts/disks/public/disks/${encodeURIComponent(disk)}`
+    // Fallback for a checkout that does not carry every test image: fetch the
+    // raw file from the upstream catalog. (The fork's old "disks" branch used
+    // to host these files; main now tracks the raw .woz images directly.)
+    const url = `https://raw.githubusercontent.com/ct6502/apple2ts/main/public/disks/${encodeURIComponent(disk)}`
     console.log(`Downloading missing test disk image: ${url}`)
     try {
       if (typeof fetch === "function") {

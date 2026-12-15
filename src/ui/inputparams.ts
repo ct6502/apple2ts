@@ -1,6 +1,6 @@
 import { COLOR_MODE, MONITOR_MODE, RUN_MODE, UI_THEMES, parseDiskSwapperParam } from "../common/utility"
 import { useGlobalContext } from "./globalcontext"
-import { passSpeedMode, passSetRamWorks, passPasteText, handleGetState6502, passSetShowDebugTab, passSetMachineName, passSetBinaryBlock, handleGetSpeedMode, passSetAppMode, passSetRunMode, passSetIsDebugging, passSetSlotConfig, passSetIwmStatsEnabled, passSetRomTraceEnabled, passResetRomTrace, passSetRomTracePeek, passSetRomTraceWatch, passShrDbgRequest, passShrCodeRequest, passShrWindowRequest, passShrDumpRequest, passShrTraceRequest, passSetAdbTraceEnabled, clearAdbTrace, setMouseEventLog, passSetEnsoniqDebugEnabled, passEnableGamePatches } from "./main2worker"
+import { passSpeedMode, passSetRamWorks, passPasteText, handleGetState6502, passSetShowDebugTab, passSetMachineName, passSetBinaryBlock, handleGetSpeedMode, passSetAppMode, passSetRunMode, passSetIsDebugging, passSetSlotConfig, passSetIwmStatsEnabled, passSetRomTraceEnabled, passResetRomTrace, passSetRomTracePeek, passSetRomTraceWatch, passShrDbgRequest, passShrCodeRequest, passShrWindowRequest, passShrDumpRequest, passShrTraceRequest, passSetAdbTraceEnabled, clearAdbTrace, setMouseEventLog, passSetEnsoniqDebugEnabled, passEnableGamePatches, passSetIigsRomVersion } from "./main2worker"
 import { setDefaultBinaryAddress, handleSetDiskFromURL, handleSetDiskSwapperFromURLs, resetAllDiskDrives } from "./devices/disk/driveprops"
 import { handleSetVeraSdFromURL } from "./devices/vera/verasdicon"
 import { loadOneDriveScript } from "./devices/disk/cloudscriptloader"
@@ -218,6 +218,22 @@ export const handleInputParams = (paramString = "") => {
   // classic machine that loadPreferences() chose instead.
   if (urlSpeedMode !== undefined && (!machineParam || urlMachine)) {
     passSpeedMode(urlSpeedMode)
+  }
+
+  // ?rom=rom01 / ?rom=rom03 selects the IIgs system ROM for this launch, the
+  // same way ?speed= drives the clock. A GS title link that omits it defaults
+  // to ROM 03, the revision most IIgs titles target; plain page loads keep the
+  // saved Settings choice instead of overriding it.
+  const romParam = params.get("rom")?.toLowerCase().replace(/[^a-z0-9]/g, "")
+  const urlRom: IigsRomVersion | undefined =
+    romParam === "rom01" || romParam === "01" || romParam === "1" ? "01"
+      : romParam === "rom03" || romParam === "03" || romParam === "3" ? "03"
+        : undefined
+  const isBootLink = params.get("boot") === "1" ||
+    ["s7d1", "s7d2", "s6d1", "s6d2", "s5d1", "s5d2", "s2d1", "s4d1"].some(key => params.has(key))
+  const romMachine = urlMachine ?? getPreferenceMachineName()
+  if (getMachineProfile(romMachine).family === "gs" && (urlRom || isBootLink)) {
+    passSetIigsRomVersion(urlRom ?? "03")
   }
 
   const ramDisk = params.get("ramdisk")

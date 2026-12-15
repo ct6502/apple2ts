@@ -1418,6 +1418,10 @@ msgctxt "collection.showApple2TSCollection"
 msgid "Show Apple2TS Collection"
 msgstr "Show Apple2TS Hoard"
 
+msgctxt "collection.showApple2GTSCollection"
+msgid "Show Apple2GTS Collection"
+msgstr ""
+
 msgctxt "collection.showNewReleases"
 msgid "Show new releases"
 msgstr "Show fresh plunder"
@@ -1449,6 +1453,10 @@ msgstr "Fresh treasure, this be!"
 msgctxt "collection.diskIsApple2TSCollection"
 msgid "Disk is part of the Apple2TS collection"
 msgstr "Disk is part of the Apple2TS hoard"
+
+msgctxt "collection.diskIsApple2GTSCollection"
+msgid "Disk is part of the Apple2GTS collection"
+msgstr ""
 
 msgctxt "collection.diskIsInternetArchive"
 msgid "Disk is part of the Internet Archive"
@@ -2351,6 +2359,10 @@ msgstr "Abandon Ship"
 msgctxt "retroControl.apple2tsCollection"
 msgid "Apple2TS Collection"
 msgstr "Apple2TS Hoard"
+
+msgctxt "retroControl.apple2gtsCollection"
+msgid "Apple2GTS Collection"
+msgstr ""
 
 msgctxt "retroControl.newReleases"
 msgid "New Releases"

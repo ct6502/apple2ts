@@ -73,6 +73,7 @@ import {
   retroDiskControls,
 } from "../devices/disk/diskinterface"
 import { DISK_COLLECTION_ITEM_TYPE } from "../diskdialog/diskpanel_utils"
+import * as main2worker from "../main2worker"
 import { DiskBookmarks } from "../devices/disk/diskbookmarks"
 import { CLOUD_SYNC } from "../../common/utility"
 import { ejectVeraSd, setStandbyVeraDisks } from "../devices/vera/verasdicon"
@@ -921,6 +922,7 @@ describe("Retro menu metadata structure", () => {
       "emulator.pause",
     ])
     expect(retroMenuRegistry.getIds("diskCollection")).toEqual([
+      "diskCollection.apple2gts",
       "diskCollection.builtIn",
       "diskCollection.newReleases",
       "diskCollection.favorites",
@@ -1004,5 +1006,20 @@ describe("Retro menu metadata structure", () => {
       "RamWorks III (8MB / 80-Col / dHGR)",
       "VidHD (64KB / 80-Col / SHR)",
     ])
+  })
+
+  test("shows the Apple2GTS collection tab only on the IIgs", () => {
+    const context = createControlContext(undefined, key => key, "en", () => undefined)
+    const getTabIds = () => retroMenuRegistry.resolve(context, "diskCollection").map(item => item.id)
+    const machine = jest.spyOn(main2worker, "handleGetMachineName")
+    try {
+      machine.mockReturnValue("APPLE2EE")
+      expect(getTabIds()).not.toContain("diskCollection.apple2gts")
+
+      machine.mockReturnValue("APPLE2GS")
+      expect(getTabIds()).toContain("diskCollection.apple2gts")
+    } finally {
+      machine.mockRestore()
+    }
   })
 })

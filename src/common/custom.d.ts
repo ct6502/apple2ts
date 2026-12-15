@@ -829,7 +829,7 @@ type MultiDiskMap = {
 }
 
 type DiskCollectionItem = {
-  type: "builtin" | "internet" | "new" | "cloud" | "demozoo",
+  type: "builtin" | "apple2gts" | "internet" | "new" | "cloud" | "demozoo",
   title: string,
   lastUpdated: Date,
   imageUrl?: string,
@@ -844,6 +844,9 @@ type DiskCollectionItem = {
   vtocType?: VtocType,
   vtocVersion?: number,
   exportDisabled?: boolean,
+  // Apple2GTS collection only: which IIgs system ROM the title expects.
+  // Omitted means ROM 03, the revision most IIgs titles target.
+  romVersion?: IigsRomVersion,
 }
 
 interface OpenerWindow {

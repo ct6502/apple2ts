@@ -1,4 +1,4 @@
-import { ChangeEvent, useEffect, useRef, useState } from "react"
+import { ChangeEvent, type ReactElement, useEffect, useRef, useState } from "react"
 import "./diskcollectionpanel.css"
 import Flyout from "../flyout"
 import { faCommentDots, faCheckCircle, faClock, faCloud, faDownload, faFloppyDisk, faHardDrive, faLayerGroup, faStar } from "@fortawesome/free-solid-svg-icons"
@@ -7,6 +7,7 @@ import { svgDemoZooLogo } from "../img/icon_demozoo"
 import PopupMenu from "../controls/popupmenu"
 import { DISK_DRIVE_LABELS } from "../devices/disk/diskdrive"
 import { newReleases } from "../devices/disk/newreleases"
+import { isApple2gtsCollectionDisk } from "../devices/disk/apple2gtscollection"
 import { DiskBookmarks } from "../devices/disk/diskbookmarks"
 import {
   DiskCollectionSortMode,
@@ -23,10 +24,13 @@ import {
   cloudProviderHasAuthToken,
   signInToCloudProvider,
 } from "../devices/disk/cloudauth"
-import { sortDisks, diskCollectionSortOptions, getDiskCollectionSortMode, DISK_COLLECTION_ITEM_TYPE, TAB_INDEX, getDiskCollection, getExportFilename, isDiskExportable, getExportBadgeInfo, getMultiDiskConfigFromItem, getPrimaryDiskUrl, loadDisk, loadDiskIntoDrive, createHdv, diskItemKey, formatBytes } from "./diskpanel_utils"
+import { sortDisks, diskCollectionSortOptions, getDiskCollectionSortMode, DISK_COLLECTION_ITEM_TYPE, TAB_INDEX, getDiskCollection, getExportFilename, isDiskExportable, getExportBadgeInfo, getMultiDiskConfigFromItem, hasMultipleDisks, getPrimaryDiskUrl, loadDisk, loadDiskIntoDrive, createHdv, diskItemKey, formatBytes } from "./diskpanel_utils"
 import { DiskItemTitle } from "./diskitemtitle"
 import { DiskPanelVtoc } from "./diskpanel_vtoc"
 import { isHardDriveImage } from "../../common/utility"
+import { floppy35, Floppy35Icon } from "../img/icon_floppy35"
+import { isGSMachine } from "../../common/machine_profile"
+import { handleGetMachineName } from "../main2worker"
 import { faInternetArchive } from "@fortawesome/free-brands-svg-icons"
 
 const maxHdvBytes = 33554432
@@ -37,6 +41,11 @@ const dateFormatter = new Intl.DateTimeFormat("en-US", {
   month: "numeric",
   day: "numeric"
 })
+
+const tabIcon = (icon: typeof faFloppyDisk | ReactElement) =>
+  "iconName" in icon
+    ? <FontAwesomeIcon icon={icon} size="lg" />
+    : icon
 
 type DiskCollectionPanelProps = DisplayProps & {
   onDismissDialog?: () => void
@@ -50,9 +59,15 @@ const DiskCollectionPanel = (props: DiskCollectionPanelProps) => {
   const [drivePopupLocation, setDrivePopupLocation] = useState<[number, number]>()
   const [selectPopupLocation, setSelectPopupLocation] = useState<[number, number]>()
   const [popupItem, setPopupItem] = useState<DiskCollectionItem>()
-  const [activeTab, setActiveTab] = useState<number>(0)
+  // On a IIgs the curated GTS collection is the first tab, so it also opens as
+  // the selected tab; classic machines keep the Apple2TS collection first.
+  const [activeTab, setActiveTab] = useState<TAB_INDEX>(() =>
+    isGSMachine(handleGetMachineName())
+      ? TAB_INDEX.APPLE2GTS_COLLECTION
+      : TAB_INDEX.BUILT_IN)
   const [sortModeByTab, setSortModeByTab] = useState<Record<number, DiskCollectionSortMode>>(() => ({
     [TAB_INDEX.BUILT_IN]: getDiskCollectionSortMode(TAB_INDEX.BUILT_IN),
+    [TAB_INDEX.APPLE2GTS_COLLECTION]: getDiskCollectionSortMode(TAB_INDEX.APPLE2GTS_COLLECTION),
     [TAB_INDEX.NEW_RELEASES]: getDiskCollectionSortMode(TAB_INDEX.NEW_RELEASES),
     [TAB_INDEX.FAVORITES]: getDiskCollectionSortMode(TAB_INDEX.FAVORITES),
     [TAB_INDEX.EXPORT]: getDiskCollectionSortMode(TAB_INDEX.EXPORT),
@@ -84,8 +99,8 @@ const DiskCollectionPanel = (props: DiskCollectionPanelProps) => {
     import("./diskcollectionpanel.minimal.css")
   }
 
-  const tabs = [
-    {
+  const tabs: Record<TAB_INDEX, { icon: typeof faFloppyDisk | ReactElement, label: string, disks: DiskCollectionItem[], isHighlighted: boolean }> = {
+    [TAB_INDEX.BUILT_IN]: {
       icon: faFloppyDisk,
       label: t("collection.showApple2TSCollection"),
       disks: sortDisks(
@@ -94,7 +109,18 @@ const DiskCollectionPanel = (props: DiskCollectionPanelProps) => {
       ),
       isHighlighted: false
     },
-    {
+    [TAB_INDEX.APPLE2GTS_COLLECTION]: {
+      // The collection holds 3.5" IIgs disks, so both the tab and the card
+      // badge show a 3.5" microfloppy.
+      icon: floppy35,
+      label: t("collection.showApple2GTSCollection"),
+      disks: sortDisks(
+        diskCollection.filter(x => isApple2gtsCollectionDisk(x)),
+        sortModeByTab[TAB_INDEX.APPLE2GTS_COLLECTION]
+      ),
+      isHighlighted: false
+    },
+    [TAB_INDEX.NEW_RELEASES]: {
       icon: faClock,
       label: t("collection.showNewReleases"),
       disks: sortDisks(
@@ -103,7 +129,7 @@ const DiskCollectionPanel = (props: DiskCollectionPanelProps) => {
       ),
       isHighlighted: hasNewRelease
     },
-    {
+    [TAB_INDEX.FAVORITES]: {
       icon: faStar,
       label: t("collection.showFavorites"),
       disks: sortDisks(
@@ -112,7 +138,7 @@ const DiskCollectionPanel = (props: DiskCollectionPanelProps) => {
       ),
       isHighlighted: false
     },
-    {
+    [TAB_INDEX.EXPORT]: {
       icon: faDownload,
       label: t("collection.exportDisksToHdv") || "Export disks to HDV",
       // Show all potentially exportable disks, including those whose VTOC is
@@ -124,7 +150,23 @@ const DiskCollectionPanel = (props: DiskCollectionPanelProps) => {
       ),
       isHighlighted: false
     }
+  }
+
+  // Display order of the tabs. TAB_INDEX values double as the persisted sort
+  // preference keys, so the new tab takes a fresh index instead of renumbering
+  // the existing ones. The Apple2GTS tab only makes sense on the IIgs.
+  const showApple2gtsTab = isGSMachine(handleGetMachineName())
+  const tabOrder: TAB_INDEX[] = [
+    ...(showApple2gtsTab ? [TAB_INDEX.APPLE2GTS_COLLECTION] : []),
+    TAB_INDEX.BUILT_IN,
+    TAB_INDEX.NEW_RELEASES,
+    TAB_INDEX.FAVORITES,
+    TAB_INDEX.EXPORT,
   ]
+
+  // If the machine changed to a classic model while the dialog was open, the
+  // Apple2GTS tab disappears; fall back instead of showing a stale GTS list.
+  const visibleActiveTab = tabOrder.includes(activeTab) ? activeTab : TAB_INDEX.BUILT_IN
 
   const handleSortModeChange = (event: ChangeEvent<HTMLSelectElement>) => {
     const mode = event.target.value as DiskCollectionSortMode
@@ -307,7 +349,7 @@ const DiskCollectionPanel = (props: DiskCollectionPanelProps) => {
     event.stopPropagation()
   }
 
-  const handleTabClick = (tabIndex: number) => (event: React.MouseEvent<HTMLElement>) => {
+  const handleTabClick = (tabIndex: TAB_INDEX) => (event: React.MouseEvent<HTMLElement>) => {
     setHasNewRelease(false)
     setPreferenceNewReleasesChecked(Date.now())
 
@@ -389,7 +431,7 @@ const DiskCollectionPanel = (props: DiskCollectionPanelProps) => {
   // cloud disks that already resolved and weren't selected. On other tabs, show
   // auth bars for any visible cloud disk. Reading the token state here never
   // triggers an auth popup.
-  const currentTabCloudDisks = tabs[activeTab].disks
+  const currentTabCloudDisks = tabs[visibleActiveTab].disks
     .filter((d) => d.type === DISK_COLLECTION_ITEM_TYPE.CLOUD_DRIVE && d.cloudData?.providerName)
   const relevantCloudProviderNames = Array.from(new Set(
     activeTab === TAB_INDEX.EXPORT
@@ -496,7 +538,7 @@ const DiskCollectionPanel = (props: DiskCollectionPanelProps) => {
     const multiDiskItems: PopupMenuItem[] = []
     if (popupItem) {
       const config = getMultiDiskConfigFromItem(popupItem)
-      if (config.isMultiDisk) {
+      if (hasMultipleDisks(config)) {
         multiDiskItems.push({
           label: "Load All Disks",
           icon: faLayerGroup,
@@ -572,15 +614,18 @@ const DiskCollectionPanel = (props: DiskCollectionPanelProps) => {
       <div onContextMenuCapture={(e) => e.preventDefault()}>
         <div className="flex-row dcp-tab-row"
           onClick={(e) => { if (e.target === e.currentTarget) e.stopPropagation() }}>
-          {tabs.map((tab, i) => (
-            <div
-              key={`tab-${i}`}
-              className={`dcp-tab ${i == activeTab ? " dcp-tab-active" : ""} ${tab.isHighlighted ? " dcp-tab-highlighted" : ""}`}
-              title={tab.label}
-              onClick={handleTabClick(i)}>
-              <FontAwesomeIcon icon={tab.icon} size="lg" />
-            </div>
-          ))}
+          {tabOrder.map((tabIndex) => {
+            const tab = tabs[tabIndex]
+            return (
+              <div
+                key={`tab-${tabIndex}`}
+                className={`dcp-tab ${tabIndex == activeTab ? " dcp-tab-active" : ""} ${tab.isHighlighted ? " dcp-tab-highlighted" : ""}`}
+                title={tab.label}
+                onClick={handleTabClick(tabIndex)}>
+                {tabIcon(tab.icon)}
+              </div>
+            )
+          })}
         </div>
         {cloudProvidersNeedingAuth.length > 0 && cloudProvidersNeedingAuth.map((providerName) => (
           <div
@@ -599,14 +644,14 @@ const DiskCollectionPanel = (props: DiskCollectionPanelProps) => {
         <div className={`disk-collection-panel ${isSmallDevice ? "disk-collection-panel-small" : ""}`}
           style={{ minHeight: isSmallDevice ? "150px" : "300px" }}
           onClick={(e) => { if (e.target === e.currentTarget) e.stopPropagation() }}>
-          {tabs[activeTab].disks.map((diskCollectionItem, index) => {
+          {tabs[visibleActiveTab].disks.map((diskCollectionItem, index) => {
             const isExportTab = activeTab == TAB_INDEX.EXPORT
             const isDisabledForExport = isExportTab && !isDiskExportable(diskCollectionItem)
             const isBookmarkPendingRemoval = !!diskCollectionItem.bookmarkId && pendingBookmarkRemovals.has(diskCollectionItem.bookmarkId)
 
             return (
               <div
-                key={`dcp-${tabs[activeTab].label}-${index}`}
+                key={`dcp-${tabs[visibleActiveTab].label}-${index}`}
                 className={`dcp-item${isDisabledForExport ? " dcp-item-disabled" : ""}`}
                 onContextMenu={handleItemRightClick(diskCollectionItem)}
                 onClickCapture={(e) => {
@@ -781,6 +826,18 @@ const DiskCollectionPanel = (props: DiskCollectionPanelProps) => {
                             }} />
                           <div className="dcp-item-a2ts-icon-bg">&nbsp;</div>
                         </div>}
+                      {diskCollectionItem.type == DISK_COLLECTION_ITEM_TYPE.APPLE2GTS &&
+                        <div className={`dcp-item-icon ${isSmallDevice ? "dcp-item-smallicon" : ""}`} title={t("collection.diskIsApple2GTSCollection")}>
+                          <span className="dcp-item-a2ts-icon"
+                            onClick={(event) => {
+                              if (activeTab != TAB_INDEX.EXPORT) {
+                                event.stopPropagation()
+                              }
+                            }}>
+                            <Floppy35Icon style={{ width: "1.25em", height: "1.25em" }} />
+                          </span>
+                          <div className="dcp-item-a2ts-icon-bg">&nbsp;</div>
+                        </div>}
                       {diskCollectionItem.type == DISK_COLLECTION_ITEM_TYPE.INTERNET_ARCHIVE &&
                         <div className={`dcp-item-icon ${isSmallDevice ? "dcp-item-smallicon" : ""}`}
                           title={t("collection.diskIsInternetArchive")}>
@@ -817,7 +874,7 @@ const DiskCollectionPanel = (props: DiskCollectionPanelProps) => {
                         </div>}
                       {(() => {
                         const multiConfig = getMultiDiskConfigFromItem(diskCollectionItem)
-                        if (!multiConfig.isMultiDisk) return null
+                        if (!hasMultipleDisks(multiConfig)) return null
                         const tooltip = multiConfig.isSwapper
                           ? "Multi-Disk (Multiple disks swapping)"
                           : "Multi-Disk (Multiple drives configured)"
@@ -874,7 +931,7 @@ const DiskCollectionPanel = (props: DiskCollectionPanelProps) => {
                     </div>
                   </div>
                 </div>
-                <img className="dcp-item-disk" src="assets/floppy.png" />
+                <img className="dcp-item-disk" src={diskCollectionItem.type == DISK_COLLECTION_ITEM_TYPE.APPLE2GTS ? "assets/floppy_iigs.png" : "assets/floppy.png"} />
               </div>
             )
           })}
@@ -886,7 +943,7 @@ const DiskCollectionPanel = (props: DiskCollectionPanelProps) => {
             <select
               id="dcp-sort-select"
               className="dcp-sort-select"
-              value={sortModeByTab[activeTab]}
+              value={sortModeByTab[visibleActiveTab]}
               onChange={handleSortModeChange}
               onClick={(e) => e.stopPropagation()}>
               {diskCollectionSortOptions.map((option) => (
@@ -994,7 +1051,7 @@ const DiskCollectionPanel = (props: DiskCollectionPanelProps) => {
           downloadedDisks={downloadedDisks}
           visibleCandidates={activeTab === TAB_INDEX.EXPORT
             ? diskCollection.filter(isDiskExportable)
-            : tabs[activeTab].disks.filter(isDiskExportable)}
+            : tabs[visibleActiveTab].disks.filter(isDiskExportable)}
           authRefresh={authRefresh}
           cloudProviderHasAuthToken={cloudProviderHasAuthToken}
           setForceVtocCheck={setForceVtocCheck}

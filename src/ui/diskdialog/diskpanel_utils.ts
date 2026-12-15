@@ -3,16 +3,18 @@ import { getDefaultDiskDriveIndex, getPrimaryDiskUrl, machineHasThreeInchBay, pa
 import { i18n } from "../../i18n"
 import { DiskBookmarks } from "../devices/disk/diskbookmarks"
 import { diskImages } from "../devices/disk/diskimages"
+import { apple2gtsCollection } from "../devices/disk/apple2gtscollection"
 import { handleSetDiskFromCloudData, handleSetDiskFromFile, handleSetDiskFromURL, handleSetDiskSwapperFromURLs, resetAllDiskDrives } from "../devices/disk/driveprops"
 import { handleSetVeraSdFromURL } from "../devices/vera/verasdicon"
 import { handleInputParams } from "../inputparams"
 import { DiskCollectionSortMode, getPreferenceDiskCollectionSort, getPreferenceVtocType } from "../localstorage"
-import { handleGetMachineName, passSetRunMode } from "../main2worker"
+import { handleGetMachineName, passSetRunMode, passSetIigsRomVersion } from "../main2worker"
 import { showGlobalProgressModal } from "../ui_utilities"
 import { loadAndConvertImageToHires } from "./screenshot_utils"
 
 export enum DISK_COLLECTION_ITEM_TYPE {
   A2TS_ARCHIVE = "builtin",
+  APPLE2GTS = "apple2gts",
   INTERNET_ARCHIVE = "internet",
   NEW_RELEASE = "new",
   CLOUD_DRIVE = "cloud",
@@ -21,6 +23,7 @@ export enum DISK_COLLECTION_ITEM_TYPE {
 
 export enum TAB_INDEX {
   BUILT_IN = 0,
+  APPLE2GTS_COLLECTION = 4,
   NEW_RELEASES = 1,
   FAVORITES = 2,
   EXPORT = 3,
@@ -35,6 +38,7 @@ export const diskCollectionSortOptions: Array<{ value: DiskCollectionSortMode; l
 
 const defaultDiskCollectionSortModeByTab: Record<number, DiskCollectionSortMode> = {
   [TAB_INDEX.BUILT_IN]: "name-asc",
+  [TAB_INDEX.APPLE2GTS_COLLECTION]: "name-asc",
   [TAB_INDEX.NEW_RELEASES]: "date-newest",
   [TAB_INDEX.FAVORITES]: "date-newest",
   [TAB_INDEX.EXPORT]: "name-asc",
@@ -95,7 +99,8 @@ export { getPrimaryDiskUrl }
 export const getKnownFileSizeForUrl = (newReleases: DiskCollectionItem[],
   diskUrl?: string): number | undefined => {
   if (!diskUrl) return undefined
-  const match = [...diskImages, ...newReleases].find(d => (getPrimaryDiskUrl(d) || d.diskUrl?.toString()) === diskUrl)
+  const match = [...diskImages, ...apple2gtsCollection, ...newReleases]
+    .find(d => (getPrimaryDiskUrl(d) || d.diskUrl?.toString()) === diskUrl)
   return match?.fileSize && match.fileSize > 0 ? match.fileSize : undefined
 }
 
@@ -170,6 +175,12 @@ export const getDiskCollection = (diskBookmarks: DiskBookmarks, newReleases: Dis
     newDiskCollection.push(item)
   }
 
+  // Load curated Apple2GTS titles
+  apple2gtsCollection.forEach((diskImage) => {
+    restoreCachedVtocType(diskImage)
+    newDiskCollection.push(diskImage)
+  })
+
   // Load new releases
   newReleases.forEach((newRelease) => {
     // Reuse the previously determined VTOC type (or HDV assumption) so we don't
@@ -187,12 +198,22 @@ export interface ResolvedMultiDiskConfig {
   veraSdUrl?: string
 }
 
+// Whether an item really carries several disks. `isMultiDisk` is broader: it
+// also covers a single disk pinned to an explicit bay, because that still has
+// to go through the drive map. The multi-disk badge and "Load All Disks" only
+// make sense when more than one disk will actually be mounted.
+export const hasMultipleDisks = (config: ResolvedMultiDiskConfig) =>
+  config.drives.length > 1 || config.isSwapper || !!config.veraSdUrl
+
 export const getMultiDiskConfigFromItem = (
   item: DiskCollectionItem,
   requestedDriveIndex = -1,
 ): ResolvedMultiDiskConfig => {
   const driveMap = new Map<number, { url: string; swapperUrls?: string[] }>()
   let veraSdUrl: string | undefined = undefined
+  // A single disk pinned to an explicit bay (e.g. `s7d1`) still has to reach
+  // that bay; the primary-URL fallback would drop it in the default drive.
+  let hasExplicitDriveKey = false
 
   const assignDrive = (index: number, urlOrUrls: string | string[] | undefined) => {
     if (!urlOrUrls || driveMap.has(index)) return
@@ -245,13 +266,25 @@ export const getMultiDiskConfigFromItem = (
       for (const [rawKey, rawVal] of Object.entries(diskSource)) {
         if (!rawVal) continue
         const key = rawKey.toLowerCase()
-        if (key === "s7d1" || key === "hd1") assignDrive(0, rawVal)
-        else if (key === "s7d2" || key === "hd2") assignDrive(1, rawVal)
-        else if (key === "s6d1" || key === "d1") assignDrive(2, rawVal)
-        else if (key === "s6d2" || key === "d2") assignDrive(3, rawVal)
-        else if (key === "s5d1") assignDrive(4, rawVal)
-        else if (key === "s5d2") assignDrive(5, rawVal)
-        else if (key === "s2d1" || key === "s4d1" || key === "verasd" || key === "sd") {
+        if (key === "s7d1" || key === "hd1") {
+          assignDrive(0, rawVal)
+          hasExplicitDriveKey = true
+        } else if (key === "s7d2" || key === "hd2") {
+          assignDrive(1, rawVal)
+          hasExplicitDriveKey = true
+        } else if (key === "s6d1" || key === "d1") {
+          assignDrive(2, rawVal)
+          hasExplicitDriveKey = true
+        } else if (key === "s6d2" || key === "d2") {
+          assignDrive(3, rawVal)
+          hasExplicitDriveKey = true
+        } else if (key === "s5d1") {
+          assignDrive(4, rawVal)
+          hasExplicitDriveKey = true
+        } else if (key === "s5d2") {
+          assignDrive(5, rawVal)
+          hasExplicitDriveKey = true
+        } else if (key === "s2d1" || key === "s4d1" || key === "verasd" || key === "sd") {
           if (typeof rawVal === "string") assignVera(rawVal)
           else if (Array.isArray(rawVal) && rawVal[0]) assignVera(rawVal[0])
         }
@@ -267,13 +300,27 @@ export const getMultiDiskConfigFromItem = (
         const key = rawKey.toLowerCase()
         const val = rawVal.trim()
         if (!val) continue
-        if (key === "s7d1" || key === "hd1") assignDrive(0, val)
-        else if (key === "s7d2" || key === "hd2") assignDrive(1, val)
-        else if (key === "s6d1" || key === "d1") assignDrive(2, val)
-        else if (key === "s6d2" || key === "d2") assignDrive(3, val)
-        else if (key === "s5d1") assignDrive(4, val)
-        else if (key === "s5d2") assignDrive(5, val)
-        else if (key === "s2d1" || key === "s4d1" || key === "verasd" || key === "sd") assignVera(val)
+        if (key === "s7d1" || key === "hd1") {
+          assignDrive(0, val)
+          hasExplicitDriveKey = true
+        } else if (key === "s7d2" || key === "hd2") {
+          assignDrive(1, val)
+          hasExplicitDriveKey = true
+        } else if (key === "s6d1" || key === "d1") {
+          assignDrive(2, val)
+          hasExplicitDriveKey = true
+        } else if (key === "s6d2" || key === "d2") {
+          assignDrive(3, val)
+          hasExplicitDriveKey = true
+        } else if (key === "s5d1") {
+          assignDrive(4, val)
+          hasExplicitDriveKey = true
+        } else if (key === "s5d2") {
+          assignDrive(5, val)
+          hasExplicitDriveKey = true
+        } else if (key === "s2d1" || key === "s4d1" || key === "verasd" || key === "sd") {
+          assignVera(val)
+        }
       }
     } catch {
       // Ignore URLSearchParams parsing error
@@ -308,7 +355,8 @@ export const getMultiDiskConfigFromItem = (
   drives.sort((a, b) => a.index - b.index)
 
   const isSwapper = drives.some(d => !!d.swapperUrls && d.swapperUrls.length > 1)
-  const isMultiDisk = drives.length > 1 || (drives.length >= 1 && !!veraSdUrl) || isSwapper
+  const isMultiDisk = drives.length > 1 || (drives.length >= 1 && !!veraSdUrl) || isSwapper ||
+    (hasExplicitDriveKey && drives.length >= 1)
 
   return {
     isMultiDisk,
@@ -333,6 +381,13 @@ export const loadDisk = (
   }
 
   if (diskCollectionItem) {
+    // Apple2GTS titles target ROM 03 unless the catalog pins ROM 01. Set the
+    // worker's ROM before the disk loads so the boot uses it; a background
+    // fetch (export/VTOC) must not reset the machine.
+    if (!callback && diskCollectionItem.type === DISK_COLLECTION_ITEM_TYPE.APPLE2GTS) {
+      passSetIigsRomVersion(diskCollectionItem.romVersion ?? "03")
+    }
+
     const primaryUrl = getPrimaryDiskUrl(diskCollectionItem)
     const cloudData = diskCollectionItem.cloudData
       ? { ...diskCollectionItem.cloudData, title: diskCollectionItem.title }
@@ -340,7 +395,11 @@ export const loadDisk = (
 
     if (!callback) {
       const multiConfig = getMultiDiskConfigFromItem(diskCollectionItem, driveIndex)
-      if (multiConfig.isMultiDisk && (!preserveDriveIndex || driveIndex < 0)) {
+      // A single disk pinned to an explicit bay is routed through the drive map
+      // only for a plain catalog click; an explicit drive selection still wins.
+      const usesDriveMap = driveIndex < 0 || multiConfig.drives.length > 1 ||
+        multiConfig.isSwapper || !!multiConfig.veraSdUrl
+      if (multiConfig.isMultiDisk && usesDriveMap && (!preserveDriveIndex || driveIndex < 0)) {
         if (!preserveDriveIndex) {
           passSetRunMode(RUN_MODE.IDLE)
         }
