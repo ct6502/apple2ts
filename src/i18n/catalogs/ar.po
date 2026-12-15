@@ -1272,6 +1272,10 @@ msgctxt "collection.showApple2TSCollection"
 msgid "Show Apple2TS Collection"
 msgstr "عرض مجموعة Apple2TS"
 
+msgctxt "collection.showApple2GTSCollection"
+msgid "Show Apple2GTS Collection"
+msgstr ""
+
 msgctxt "collection.showNewReleases"
 msgid "Show new releases"
 msgstr "عرض الإصدارات الجديدة"
@@ -1303,6 +1307,10 @@ msgstr "القرص إصدار جديد"
 msgctxt "collection.diskIsApple2TSCollection"
 msgid "Disk is part of the Apple2TS collection"
 msgstr "القرص جزء من مجموعة Apple2TS"
+
+msgctxt "collection.diskIsApple2GTSCollection"
+msgid "Disk is part of the Apple2GTS collection"
+msgstr ""
 
 msgctxt "collection.diskIsInternetArchive"
 msgid "Disk is part of the Internet Archive"
@@ -2181,6 +2189,10 @@ msgstr "خروج"
 msgctxt "retroControl.apple2tsCollection"
 msgid "Apple2TS Collection"
 msgstr "مجموعة Apple2TS"
+
+msgctxt "retroControl.apple2gtsCollection"
+msgid "Apple2GTS Collection"
+msgstr ""
 
 msgctxt "retroControl.newReleases"
 msgid "New Releases"

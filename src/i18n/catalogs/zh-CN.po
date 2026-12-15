@@ -1424,6 +1424,10 @@ msgctxt "collection.showApple2TSCollection"
 msgid "Show Apple2TS Collection"
 msgstr "显示 Apple2TS 收藏"
 
+msgctxt "collection.showApple2GTSCollection"
+msgid "Show Apple2GTS Collection"
+msgstr "显示 Apple2GTS 收藏"
+
 #, fuzzy
 msgctxt "collection.showNewReleases"
 msgid "Show new releases"
@@ -1463,6 +1467,10 @@ msgstr "磁盘是新发行版"
 msgctxt "collection.diskIsApple2TSCollection"
 msgid "Disk is part of the Apple2TS collection"
 msgstr "磁盘是 Apple2TS 收藏的一部分"
+
+msgctxt "collection.diskIsApple2GTSCollection"
+msgid "Disk is part of the Apple2GTS collection"
+msgstr "磁盘是 Apple2GTS 精选集的一部分"
 
 #, fuzzy
 msgctxt "collection.diskIsInternetArchive"
@@ -2476,6 +2484,10 @@ msgstr "退出"
 msgctxt "retroControl.apple2tsCollection"
 msgid "Apple2TS Collection"
 msgstr "Apple2TS 收藏"
+
+msgctxt "retroControl.apple2gtsCollection"
+msgid "Apple2GTS Collection"
+msgstr "Apple2GTS 收藏"
 
 msgctxt "retroControl.newReleases"
 msgid "New Releases"

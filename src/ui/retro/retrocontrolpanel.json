@@ -630,7 +630,7 @@
       "id": "diskCollection.builtIn",
       "binding": "diskCollection.builtIn",
       "parentId": "diskCollection",
-      "order": 0,
+      "order": 1,
       "tourTargets": [
         "#tour-disk-images"
       ],
@@ -638,10 +638,18 @@
     },
     {
       "group": "disk",
+      "id": "diskCollection.apple2gts",
+      "binding": "diskCollection.apple2gts",
+      "parentId": "diskCollection",
+      "order": 0,
+      "labelKey": "retroControl.apple2gtsCollection"
+    },
+    {
+      "group": "disk",
       "id": "diskCollection.newReleases",
       "binding": "diskCollection.newReleases",
       "parentId": "diskCollection",
-      "order": 1,
+      "order": 2,
       "labelKey": "retroControl.newReleases"
     },
     {
@@ -649,7 +657,7 @@
       "id": "diskCollection.favorites",
       "binding": "diskCollection.favorites",
       "parentId": "diskCollection",
-      "order": 2,
+      "order": 3,
       "labelKey": "retroControl.favorites"
     },
     {
@@ -657,7 +665,7 @@
       "id": "diskCollection.export",
       "binding": "diskCollection.export",
       "parentId": "diskCollection",
-      "order": 3,
+      "order": 4,
       "labelKey": "retroControl.exportDisksToHdv"
     },
     {

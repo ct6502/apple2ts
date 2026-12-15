@@ -1499,6 +1499,10 @@ msgctxt "collection.showApple2TSCollection"
 msgid "Show Apple2TS Collection"
 msgstr "Mostra Collezione Apple2TS"
 
+msgctxt "collection.showApple2GTSCollection"
+msgid "Show Apple2GTS Collection"
+msgstr ""
+
 #, fuzzy
 msgctxt "collection.showNewReleases"
 msgid "Show new releases"
@@ -1538,6 +1542,10 @@ msgstr "Il disco è una nuova uscita"
 msgctxt "collection.diskIsApple2TSCollection"
 msgid "Disk is part of the Apple2TS collection"
 msgstr "Il disco fa parte della collezione Apple2TS"
+
+msgctxt "collection.diskIsApple2GTSCollection"
+msgid "Disk is part of the Apple2GTS collection"
+msgstr ""
 
 #, fuzzy
 msgctxt "collection.diskIsInternetArchive"
@@ -2472,6 +2480,10 @@ msgstr "Esci"
 msgctxt "retroControl.apple2tsCollection"
 msgid "Apple2TS Collection"
 msgstr "Raccolta Apple2TS"
+
+msgctxt "retroControl.apple2gtsCollection"
+msgid "Apple2GTS Collection"
+msgstr ""
 
 msgctxt "retroControl.newReleases"
 msgid "New Releases"

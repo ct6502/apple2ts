@@ -53,6 +53,11 @@ Apple2TS provides full emulation for 5.25" floppy drives, the IIgs's built-in 3.
   - **Write Protect**: The drive's Write Protect checkbox stops writes to the disk. For `.2mg` images it is tied to the 2IMG header's media-lock flag, so ticking or clearing the box updates that flag in the mounted image.
   - Saving or downloading modified floppy disks saves back to `.woz` format with freshly updated CRC32 checksums, preserving all track/sector modifications for real hardware and other emulators.
 
+### Disk Collection Dialog
+- **Tabs**: _Choose Disk Image_ opens the disk collection dialog with tabs for built-in disks, favorites, recent disks, new releases and downloads. The IIgs profile adds a **Show Apple2GTS Collection** tab with curated IIgs titles; it is the first/default tab on GS machines and is hidden entirely on classic machines.
+- **Curated IIgs titles**: clicking a card installs its disk(s) in the bays named by the catalog entry (`S7,D1`/`S7,D2` for SmartPort hard drives, `S5,D1`/`S5,D2` for 3.5" drives, `S6,D1`/`S6,D2` for 5.25" floppies) and applies the title's default machine parameters, such as `speed=14.3mhz` for accelerated titles or `speed=2.8mhz` for titles that require the stock clock. A single pinned disk keeps its bay and does not get a multi-disk badge; titles with more than one disk show the layered-disk badge, whose popup swaps the mounted standby disks.
+- **Covers & details**: each card shows a cover image (`public/disks/*`); clicking the image area below the cover opens the title's details page. Large disk images and covers are bundled compressed (`.zip`) and extracted in the browser.
+
 ### URL Parameters & Link Builder
 - **Multi-Disk Hashes**: Load multiple disks via comma-separated hash: `#disk1.woz,disk2.woz` or `#https://example.com/sideA.woz,https://example.com/sideB.woz`.
 - **Custom Disk Labels & Comments**: Append an optional display title separated by a pipe (`|`) to any disk entry (e.g., `#sideA.woz|Boot Disk,sideB.woz|Scenario Disk` or `&s6d1_1=save.dsk|Player Roster`). The custom title is displayed on the drive status and inside the quick-swap popup menu.
@@ -269,6 +274,11 @@ Apple2TS uses its built-in software synthesizer by default. Selecting **Enable E
     - Click the drive badge to open the quick-swap popup menu and select any standby disk.
     - Select _Load Additional Disk(s)..._ to append another disk image to the active drive.
     - Make modifications on a disk so the label turns red with an asterisk (`*`), then choose _Download WOZ (write-back)_. Confirm that downloading the modified disk updates its CRC32 checksums and reloads without CRC errors.
+1. Apple2GTS collection testing:
+    - Switch to an Apple IIgs, click _Choose Disk Image_, verify the **Show Apple2GTS Collection** tab is first and selected by default; switch to a classic II+/IIe and verify the tab is absent and the classic tabs are unchanged.
+    - Click a single-disk card (`Conquer GS`) and verify it boots in its bay with no multi-disk badge; click a multi-disk card (`DreamGrafix`) and verify both disks mount and the badge opens the quick-swap menu.
+    - Set the speed to 14.3 MHz, then click a card pinned to 2.8 MHz (`Rastan`, `Tass Time GS`, `Xmas Demo 1990`, `Music Construction Set`, `Music Studio 2.0`, `Your Tour of the Apple IIGS`) and verify the speed menu and footer return to 2.8 MHz.
+    - Verify the bundled titles (`GS/OS95`, `Ultima VI GS Remix`, `Xmas Demo 1990`, `Your Tour of the Apple IIGS`) load from `public/disks/*.zip` and boot.
 
 #### Updating the 4cade export catalog
 

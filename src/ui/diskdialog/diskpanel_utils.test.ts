@@ -28,6 +28,7 @@ jest.mock("../devices/vera/verasdicon", () => ({
 }))
 jest.mock("../main2worker", () => ({
   passSetRunMode: (...args: unknown[]) => mockPassSetRunMode(...args),
+  passSetIigsRomVersion: jest.fn(),
   handleGetMachineName: () => "APPLE2E",
 }))
 jest.mock("../ui_utilities", () => ({
@@ -38,7 +39,7 @@ jest.mock("./screenshot_utils", () => ({
 }))
 
 import { RUN_MODE } from "../../common/utility"
-import { createHdv, DISK_COLLECTION_ITEM_TYPE, getExportBadgeInfo, getExportFilename, getMultiDiskConfigFromItem, getPrimaryDiskUrl, loadDisk, loadDiskIntoDrive } from "./diskpanel_utils"
+import { createHdv, DISK_COLLECTION_ITEM_TYPE, getExportBadgeInfo, getExportFilename, getMultiDiskConfigFromItem, hasMultipleDisks, getPrimaryDiskUrl, loadDisk, loadDiskIntoDrive } from "./diskpanel_utils"
 
 describe("getExportFilename", () => {
   const buffer = new Uint8Array(819200)
@@ -265,6 +266,20 @@ describe("getMultiDiskConfigFromItem", () => {
       { index: 5, url: "data.2mg" },
     ])
     expect(getPrimaryDiskUrl(item)).toBe("boot.2mg")
+  })
+
+  test("keeps a single disk pinned to an explicit bay", () => {
+    const item: DiskCollectionItem = {
+      type: DISK_COLLECTION_ITEM_TYPE.NEW_RELEASE,
+      title: "Slot7Single",
+      diskUrl: { s7d1: "boot.hdv" },
+      fileSize: 2527232,
+      lastUpdated: new Date(0),
+    }
+    const config = getMultiDiskConfigFromItem(item)
+    expect(config.isMultiDisk).toBe(true)
+    expect(hasMultipleDisks(config)).toBe(false)
+    expect(config.drives).toEqual([{ index: 0, url: "boot.hdv" }])
   })
 
   test("builds a slot-5 swapper group from params", () => {

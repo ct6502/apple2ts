@@ -190,6 +190,40 @@ describe("handleInputParams slot configuration", () => {
       passSetMachineName.mockRestore()
     }
   })
+
+  test("defaults a GS title link to ROM 03 and lets ?rom= override it", () => {
+    const passSetIigsRomVersion = jest.spyOn(main2worker, "passSetIigsRomVersion")
+    try {
+      handleInputParams("machine=apple2gs&boot=1&s5d1=http://example.com/title.po")
+      expect(passSetIigsRomVersion).toHaveBeenLastCalledWith("03")
+
+      jest.mocked(passSetIigsRomVersion).mockClear()
+      handleInputParams("machine=apple2gs&boot=1&s5d1=http://example.com/title.po&rom=rom01")
+      expect(passSetIigsRomVersion).toHaveBeenLastCalledWith("01")
+    } finally {
+      passSetIigsRomVersion.mockRestore()
+    }
+  })
+
+  test("keeps the saved ROM choice for a plain GS page load", () => {
+    const passSetIigsRomVersion = jest.spyOn(main2worker, "passSetIigsRomVersion")
+    try {
+      handleInputParams("machine=apple2gs")
+      expect(passSetIigsRomVersion).not.toHaveBeenCalled()
+    } finally {
+      passSetIigsRomVersion.mockRestore()
+    }
+  })
+
+  test("ignores ?rom= on a classic machine", () => {
+    const passSetIigsRomVersion = jest.spyOn(main2worker, "passSetIigsRomVersion")
+    try {
+      handleInputParams("machine=apple2ee&boot=1&s6d1=http://example.com/title.dsk&rom=rom03")
+      expect(passSetIigsRomVersion).not.toHaveBeenCalled()
+    } finally {
+      passSetIigsRomVersion.mockRestore()
+    }
+  })
 })
 
 describe("handleFragment disk drive selection", () => {
