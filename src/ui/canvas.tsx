@@ -34,6 +34,7 @@ import { useGlobalContext } from "./globalcontext"
 import { toggleScanlines } from "./ui_utilities"
 import { getMouseButtonReleaseEvents } from "./mouseevent"
 import { FramePacer } from "./framepacer"
+import { notifyVirtualKey } from "./virtual/virtualkeyboardinput"
 
 // three.js and the 3D model are only fetched when the Virtual theme is in use.
 const VirtualDisplay = lazy(() => import("./virtual/virtualdisplay"))
@@ -103,7 +104,10 @@ const Apple2Canvas = (props: DisplayProps) => {
     b: () => handleSetCPUState(RUN_MODE.NEED_BOOT),
     c: () => handleCopyToClipboard(),
     o: () => props.setShowFileOpenDialog(true, -1),
-    r: () => handleSetCPUState(RUN_MODE.NEED_RESET),
+    r: () => {
+      if (isVirtualTheme()) notifyVirtualKey("KeyR", true, "Reset")
+      handleSetCPUState(RUN_MODE.NEED_RESET)
+    },
     s: () => handleSaveStateToDownload(false),
     v: () => syntheticPaste(),
     0: () => setPreferenceSpeedMode(-2),
@@ -140,6 +144,7 @@ const Apple2Canvas = (props: DisplayProps) => {
 
   const startHardwareKeyboard = (code: string, key: number) => {
     if (key < 0) return
+    if (isVirtualTheme()) notifyVirtualKey(code, true, String.fromCharCode(key))
     if (hardwareKeyboardKey.current?.code === code) return
     stopHardwareKeyboard()
     hardwareKeyboardKey.current = { code: code, key }
@@ -303,6 +308,18 @@ const Apple2Canvas = (props: DisplayProps) => {
       return
     }
 
+    if (isVirtualTheme() && e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && e.code === "KeyR") {
+      e.preventDefault()
+      e.stopPropagation()
+      if (!e.repeat) {
+        passAppleCommandKeyRelease(true)
+        passAppleCommandKeyRelease(false)
+        releaseAdbModifiers()
+        metaKeyHandlers.r()
+      }
+      return
+    }
+
     let keyHandledLocal = false
     const isBrowserAltKey = e.code === OPEN_APPLE || e.code === CLOSED_APPLE
     if (isOpenApple(e)) {
@@ -343,6 +360,10 @@ const Apple2Canvas = (props: DisplayProps) => {
       e.preventDefault()
       e.stopPropagation()
       return
+    }
+
+    if (isVirtualTheme() && (e.key === "Shift" || e.key === "Control")) {
+      notifyVirtualKey(e.code, true)
     }
 
     const isKeyboardLoop = inKeyboardLoop()
@@ -438,6 +459,7 @@ const Apple2Canvas = (props: DisplayProps) => {
   }
 
   const handleKeyUp = (e: keyEvent) => {
+    if (isVirtualTheme()) notifyVirtualKey(e.code, false)
     const isBrowserAltKey = e.code === OPEN_APPLE || e.code === CLOSED_APPLE
     stopHardwareKeyboard(e.code)
     const arrowKey = getArrowKeyForEvent(e)

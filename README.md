@@ -70,6 +70,15 @@ When loading a disk boots the machine, the camera and keyboard focus return to
 the monitor automatically. Inserting a disk without booting leaves the view
 unchanged.
 
+### Virtual Theme Keyboard
+
+The 3D keyboard's keys depress with emulator keystrokes and return when released.
+Held keys stay down, including Shift and Control; typing in dialogs or using
+WASD to move the camera does not animate the keyboard. Command-R animates the
+upper-right RESET key and performs the emulator's normal warm reset. Keys are
+released when the emulator screen or window loses focus. Reduced-motion
+preferences make key changes immediate.
+
 ### URL Parameters & Link Builder
 - **Multi-Disk Hashes**: Load multiple disks via comma-separated hash: `#disk1.woz,disk2.woz` or `#https://example.com/sideA.woz,https://example.com/sideB.woz`.
 - **Custom Disk Labels & Comments**: Append an optional display title separated by a pipe (`|`) to any disk entry (e.g., `#sideA.woz|Boot Disk,sideB.woz|Scenario Disk` or `&s6d1_1=save.dsk|Player Roster`). The custom title is displayed on the drive status and inside the quick-swap popup menu.

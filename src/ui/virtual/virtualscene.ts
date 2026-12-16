@@ -34,6 +34,8 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js"
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js"
 import { FramePacer } from "../framepacer"
 import { DiskDoorAnimation, DOOR_HINGE, splitDriveDoorGeometry } from "./virtualdrives"
+import { KEY_TRAVEL, splitKeyboardGeometry, VirtualKeyboardAnimation } from "./virtualkeyboard"
+import { VIRTUAL_KEY_EVENT, type VirtualKeyActivity } from "./virtualkeyboardinput"
 import {
   combineCameraMoveSteps,
   easeInOutCubic,
@@ -158,6 +160,8 @@ export class VirtualScene {
   private readonly hoverMaterials = new Map<VirtualFocusTarget, MeshStandardMaterial[]>()
   private readonly lamps = new Map<DriveTarget, { material: MeshBasicMaterial, glow: Sprite }>()
   private readonly doors = new Map<DriveTarget, { pivot: Object3D, animation: DiskDoorAnimation }>()
+  private readonly keycaps = new Map<string, Mesh>()
+  private readonly keyboard = new VirtualKeyboardAnimation()
   private readonly reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)")
   private readonly scanlineUniforms = {
     scanlineStrength: { value: 0 },
@@ -229,6 +233,11 @@ export class VirtualScene {
     canvas.addEventListener("keydown", this.handleKeyDown)
     canvas.addEventListener("keyup", this.handleKeyUp)
     canvas.addEventListener("blur", this.handleBlur)
+    window.addEventListener(VIRTUAL_KEY_EVENT, this.handleKeyboardActivity)
+    window.addEventListener("keyup", this.handleKeyboardRelease)
+    window.addEventListener("blur", this.releaseKeyboard)
+    options.screenSource.addEventListener("blur", this.releaseKeyboard)
+    document.addEventListener("visibilitychange", this.handleKeyboardVisibility)
     this.resizeObserver = new ResizeObserver(() => this.resize())
     this.resizeObserver.observe(canvas)
     this.resize()
@@ -261,6 +270,11 @@ export class VirtualScene {
     canvas.removeEventListener("keydown", this.handleKeyDown)
     canvas.removeEventListener("keyup", this.handleKeyUp)
     canvas.removeEventListener("blur", this.handleBlur)
+    window.removeEventListener(VIRTUAL_KEY_EVENT, this.handleKeyboardActivity)
+    window.removeEventListener("keyup", this.handleKeyboardRelease)
+    window.removeEventListener("blur", this.releaseKeyboard)
+    this.options.screenSource.removeEventListener("blur", this.releaseKeyboard)
+    document.removeEventListener("visibilitychange", this.handleKeyboardVisibility)
     this.controls.removeEventListener("start", this.cancelAnimation)
     this.controls.dispose()
     this.scene.traverse(object => {
@@ -338,6 +352,21 @@ export class VirtualScene {
     const screenMesh = findMesh(model.getObjectByName(SCREEN_NODE))
     if (!screenMesh) throw new Error("The 3D model has no monitor screen")
     this.setupScreen(screenMesh)
+    const keyboardMesh = findMesh(model.getObjectByName("keyboard_4"))
+    if (!keyboardMesh) throw new Error("The 3D model has no keyboard")
+    const keyGeometry = splitKeyboardGeometry(keyboardMesh.geometry)
+    keyboardMesh.geometry.dispose()
+    // The white POWER indicator is not a movable key.
+    keyboardMesh.geometry = keyGeometry.get("Power")!
+    for (const [code, geometry] of keyGeometry) {
+      if (code === "Power") continue
+      const keycap = new Mesh(geometry, keyboardMesh.material)
+      keycap.name = `key-${code}`
+      keycap.castShadow = true
+      keycap.receiveShadow = true
+      keyboardMesh.add(keycap)
+      this.keycaps.set(code, keycap)
+    }
 
     for (const target of Object.keys(MODEL_NODES) as VirtualFocusTarget[]) {
       const node = model.getObjectByName(MODEL_NODES[target])
@@ -573,6 +602,32 @@ if (scanlineStrength > 0.0) {
     }
   }
 
+  private updateKeyboard(now: number) {
+    for (const [code, keycap] of this.keycaps) {
+      const y = -KEY_TRAVEL * this.keyboard.depth(code, now, this.reducedMotion.matches)
+      if (keycap.position.y !== y) {
+        keycap.position.y = y
+        this.renderer.shadowMap.needsUpdate = true
+      }
+    }
+  }
+
+  private readonly handleKeyboardActivity = (event: Event) => {
+    this.keyboard.setKey((event as CustomEvent<VirtualKeyActivity>).detail, performance.now())
+  }
+
+  private readonly handleKeyboardRelease = (event: KeyboardEvent) => {
+    this.keyboard.setKey({ code: event.code, isDown: false }, performance.now())
+  }
+
+  private readonly releaseKeyboard = () => {
+    this.keyboard.releaseAll(performance.now())
+  }
+
+  private readonly handleKeyboardVisibility = () => {
+    if (document.hidden) this.releaseKeyboard()
+  }
+
   private readonly tick = (time: number) => {
     // Match the rest of the GUI, which never redraws faster than 60 fps.
     if (!this.visible || !this.pacer.shouldRender(time)) return
@@ -588,6 +643,7 @@ if (scanlineStrength > 0.0) {
     this.updateScreen()
     this.updateLamps()
     this.updateDoors(time)
+    this.updateKeyboard(time)
     this.renderer.render(this.scene, this.camera)
     if (this.revealPending) {
       this.revealPending = false
