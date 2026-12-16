@@ -19,7 +19,6 @@ import {
   PMREMGenerator,
   Raycaster,
   Scene,
-  Sphere,
   Spherical,
   Sprite,
   SpriteMaterial,
@@ -86,6 +85,11 @@ const SCREEN_NODE = "screen_18"
 const FIELD_OF_VIEW = 40
 const BACKGROUND = 0x111318
 const FOCUS_DURATION_MS = 750
+// The opening shot, fitted to a reference screenshot of a 1.3:1 window: the
+// computer straight on from just above the keyboard, the drives to its right.
+const DEFAULT_CAMERA_POSITION = new Vector3(-0.0341, 0.2501, 0.8309)
+const DEFAULT_CAMERA_TARGET = new Vector3(-0.0217, 0.1772, -0.0161)
+const DEFAULT_VIEW_ASPECT = 1.3
 // Fraction of the CRT glass mesh the Apple II picture fills. The bezel covers
 // the outer edge of the glass, so this leaves a thin black border in view.
 const SCREEN_FILL = 0.88
@@ -156,7 +160,6 @@ export class VirtualScene {
     scanlineMargin: { value: 0 },
   }
   private model: Object3D | null = null
-  private modelBounds: Sphere | null = null
   private screenTexture: CanvasTexture | null = null
   private screenSourceSize: [number, number] = [0, 0]
   private screenNormal = new Vector3(0, 0, 1)
@@ -203,9 +206,6 @@ export class VirtualScene {
     this.controls.cursor.set(0.03, 0.2, -0.02)
     this.controls.maxTargetRadius = 1.2
     this.controls.addEventListener("start", this.cancelAnimation)
-    this.camera.position.set(0.55, 0.5, 1.2)
-    this.controls.target.set(0.03, 0.18, -0.02)
-    this.controls.update()
 
     canvas.addEventListener("pointerdown", this.handlePointerDown)
     canvas.addEventListener("pointerup", this.handlePointerUp)
@@ -221,6 +221,7 @@ export class VirtualScene {
     this.resizeObserver = new ResizeObserver(() => this.resize())
     this.resizeObserver.observe(canvas)
     this.resize()
+    this.setView(this.getDefaultView())
     this.updateCursor()
 
     this.loadModel()
@@ -315,7 +316,6 @@ export class VirtualScene {
     this.scene.add(model)
     model.updateMatrixWorld(true)
     this.model = model
-    this.modelBounds = new Box3().setFromObject(model).getBoundingSphere(new Sphere())
 
     const screenMesh = findMesh(model.getObjectByName(SCREEN_NODE))
     if (!screenMesh) throw new Error("The 3D model has no monitor screen")
@@ -339,8 +339,6 @@ export class VirtualScene {
       if (target !== "monitor") this.addDriveLamp(target, node)
     }
     this.renderer.shadowMap.needsUpdate = true
-    const overview = this.getOverviewView()
-    if (overview) this.setView(overview)
   }
 
   private setupScreen(mesh: Mesh) {
@@ -410,16 +408,14 @@ if (scanlineStrength > 0.0) {
     this.lamps.set(target, { material, glow })
   }
 
-  private getOverviewView(): CameraView | null {
-    const sphere = this.modelBounds
-    if (!sphere) return null
-    const halfVertical = FIELD_OF_VIEW * Math.PI / 360
-    const halfHorizontal = Math.atan(Math.tan(halfVertical) * this.camera.aspect)
-    const distance = 0.92 * sphere.radius / Math.sin(Math.min(halfVertical, halfHorizontal))
-    const direction = new Vector3(0.5, 0.42, 1).normalize()
+  private getDefaultView(): CameraView {
+    // A narrower window backs the camera off along the same line, so the
+    // computer and drives keep their place across the width of the view.
+    const scale = Math.max(1, DEFAULT_VIEW_ASPECT / this.camera.aspect)
     return {
-      target: sphere.center.clone(),
-      position: sphere.center.clone().addScaledVector(direction, distance),
+      target: DEFAULT_CAMERA_TARGET.clone(),
+      position: DEFAULT_CAMERA_POSITION.clone().sub(DEFAULT_CAMERA_TARGET)
+        .multiplyScalar(scale).add(DEFAULT_CAMERA_TARGET),
     }
   }
 
