@@ -51,6 +51,25 @@
     };
   </script>
 
+  <!-- The Virtual theme stays black until its 3D model is drawn, so start the
+       page black rather than showing the default background while the app loads.
+       Mirrors inputparams.ts: a known ?theme= overrides the saved theme
+       (UI_THEME.VIRTUAL is stored as 3), and embedded pages never use it. -->
+  <script>
+    try {
+      const params = new URLSearchParams(location.search.toLowerCase());
+      const theme = params.get("theme");
+      const isVirtual = ["classic", "dark", "minimal", "virtual"].includes(theme)
+        ? theme === "virtual"
+        : localStorage.getItem("theme") === "3";
+      if (isVirtual && params.get("appmode") !== "embed") {
+        document.documentElement.style.backgroundColor = "#000";
+      }
+    } catch {
+      // Without storage the app still applies the theme once it has loaded.
+    }
+  </script>
+
   <title>Apple2TS</title>
 </head>
 

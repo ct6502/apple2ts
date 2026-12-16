@@ -255,10 +255,6 @@ msgctxt "virtual.viewLabel"
 msgid "3D view of an Apple II"
 msgstr "Apple II 的 3D 檢視"
 
-msgctxt "virtual.loading"
-msgid "Loading the 3D model... {{percent}}%"
-msgstr "正在載入 3D 模型... {{percent}}%"
-
 msgctxt "virtual.unavailable"
 msgid "The 3D view is unavailable, so the standard screen is shown instead."
 msgstr "無法使用 3D 檢視，因此改為顯示標準畫面。"

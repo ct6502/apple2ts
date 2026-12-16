@@ -251,10 +251,6 @@ msgctxt "virtual.viewLabel"
 msgid "3D view of an Apple II"
 msgstr "3D-weergave van een Apple II"
 
-msgctxt "virtual.loading"
-msgid "Loading the 3D model... {{percent}}%"
-msgstr "3D-model laden... {{percent}}%"
-
 msgctxt "virtual.unavailable"
 msgid "The 3D view is unavailable, so the standard screen is shown instead."
 msgstr "De 3D-weergave is niet beschikbaar, dus wordt het standaardscherm getoond."

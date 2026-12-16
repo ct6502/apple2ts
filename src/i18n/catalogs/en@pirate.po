@@ -225,10 +225,6 @@ msgctxt "virtual.viewLabel"
 msgid "3D view of an Apple II"
 msgstr "A 3D spyglass view o' an Apple II"
 
-msgctxt "virtual.loading"
-msgid "Loading the 3D model... {{percent}}%"
-msgstr "Haulin' in the 3D model... {{percent}}%"
-
 msgctxt "virtual.unavailable"
 msgid "The 3D view is unavailable, so the standard screen is shown instead."
 msgstr "The 3D spyglass be broken, so ye get the plain screen instead."

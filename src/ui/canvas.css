@@ -17,6 +17,14 @@ body.virtual-theme .canvas-text {
   overflow: hidden;
 }
 
+/* Keeps the screen black while the 3D view's code is still loading. */
+.virtual-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background-color: #000;
+}
+
 .canvas-text::before {
   content: "";
   position: absolute;

@@ -56,7 +56,7 @@ export type VirtualSceneOptions = {
   // Picture lines to draw scanlines over, or 0 when scanlines are off.
   getScanlineCount: () => number
   isDriveActive: (target: DriveTarget) => boolean
-  onProgress: (fraction: number) => void
+  // Called once the first frame showing the model has been drawn.
   onLoad: () => void
   onError: (error: unknown) => void
   onSelect: (target: VirtualFocusTarget | null) => void
@@ -169,6 +169,9 @@ export class VirtualScene {
   private hoverPoint: [number, number] | null = null
   private multiTouch = false
   private lastFrameTime: number | null = null
+  // Nothing is drawn until the model can be shown complete.
+  private visible = false
+  private revealPending = false
   private disposed = false
 
   constructor(options: VirtualSceneOptions) {
@@ -293,17 +296,22 @@ export class VirtualScene {
     loader.setMeshoptDecoder(MeshoptDecoder)
     loader.load(this.options.modelUrl, gltf => {
       if (this.disposed) return
-      try {
-        this.setupModel(gltf.scene)
-        this.options.onLoad()
-      } catch (error) {
-        this.options.onError(error)
-      }
-    }, event => {
-      if (event.lengthComputable && event.total > 0) this.options.onProgress(event.loaded / event.total)
-    }, error => {
+      this.showModel(gltf.scene).catch(error => {
+        if (!this.disposed) this.options.onError(error)
+      })
+    }, undefined, error => {
       if (!this.disposed) this.options.onError(error)
     })
+  }
+
+  private async showModel(model: Object3D) {
+    this.setupModel(model)
+    // Compile every shader before the first frame, so the model appears in
+    // one piece instead of stalling the page while it draws for the first time.
+    await this.renderer.compileAsync(this.scene, this.camera)
+    if (this.disposed) return
+    this.visible = true
+    this.revealPending = true
   }
 
   private setupModel(model: Object3D) {
@@ -520,7 +528,7 @@ if (scanlineStrength > 0.0) {
 
   private readonly tick = (time: number) => {
     // Match the rest of the GUI, which never redraws faster than 60 fps.
-    if (!this.pacer.shouldRender(time)) return
+    if (!this.visible || !this.pacer.shouldRender(time)) return
     const seconds = this.lastFrameTime === null ? 0 : Math.min(0.1, (time - this.lastFrameTime) / 1000)
     this.lastFrameTime = time
     this.stepAnimation(performance.now())
@@ -533,6 +541,10 @@ if (scanlineStrength > 0.0) {
     this.updateScreen()
     this.updateLamps()
     this.renderer.render(this.scene, this.camera)
+    if (this.revealPending) {
+      this.revealPending = false
+      this.options.onLoad()
+    }
   }
 
   private resize() {

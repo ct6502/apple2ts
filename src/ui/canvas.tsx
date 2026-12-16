@@ -838,7 +838,7 @@ const Apple2Canvas = (props: DisplayProps) => {
         width={640} height={400} />
       {handleGetOverrideHires() && <HgrMagnifier mainCanvas={mainCanvas}
         mouseLoc={magnifierMouseLoc} lockHgrMagnifier={lockHgrMagnifier} />}
-      {isVirtual && <Suspense fallback={null}><VirtualDisplay /></Suspense>}
+      {isVirtual && <Suspense fallback={<div className="virtual-cover" />}><VirtualDisplay /></Suspense>}
       {!isEmbedMode() && !isVirtual && <KeyboardControl />}
     </span>
   )

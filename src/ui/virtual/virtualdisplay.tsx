@@ -22,7 +22,6 @@ const VirtualDisplay = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [hasWebGL] = useState(isWebGL2Available)
   const [loadState, setLoadState] = useState<LoadState>(hasWebGL ? "loading" : "error")
-  const [progress, setProgress] = useState(0)
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -41,7 +40,6 @@ const VirtualDisplay = () => {
         getScreenMargins: () => [xmargin, ymargin],
         getScanlineCount: () => getShowScanlines() ? (isSuperHiResScreen() ? 200 : 192) : 0,
         isDriveActive: target => Boolean(handleGetDriveProps(VIRTUAL_DRIVE_INDEX[target])?.motorRunning),
-        onProgress: setProgress,
         onLoad: () => setLoadState("ready"),
         onError: reportError,
         onSelect: target => {
@@ -62,6 +60,8 @@ const VirtualDisplay = () => {
     return () => scene.dispose()
   }, [hasWebGL])
 
+  // The view stays black until the model is drawn, then fades in. Without
+  // WebGL the emulator's flat screen underneath is shown instead.
   return (
     <div className={`virtual-display virtual-display-${loadState}`}>
       <canvas ref={canvasRef}
@@ -69,12 +69,8 @@ const VirtualDisplay = () => {
         className="virtual-canvas"
         tabIndex={0}
         aria-label={t("virtual.viewLabel")} />
-      {loadState === "loading" &&
-        <div className="virtual-message">
-          {t("virtual.loading", { percent: String(Math.round(progress * 100)) })}
-        </div>}
       {loadState === "error" &&
-        <div className="virtual-message virtual-error">{t("virtual.unavailable")}</div>}
+        <div className="virtual-error">{t("virtual.unavailable")}</div>}
     </div>
   )
 }
