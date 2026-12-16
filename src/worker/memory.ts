@@ -173,6 +173,7 @@ import {
   iigsIrqState, iigsIrqMarkDirty, SCC_CHANNEL_A_RR0_IDLE, SCC_CHANNEL_A_RR0_RX_READY, SCC_CHANNEL_A_RR1_ALL_SENT,
   sccRegSelect, sccWr, sccRxQueue, sccRxIntPending, sccTxIntPending,
   sccChannelTxByte, sccRxDequeue, sccTxIrqCondition, iigsClearInterrupts, iigsInterruptPending,
+  notifySccConfigWrite,
 } from "./memory_iigs_irq"
 export {
   setIigsSccPrinterSink,
@@ -1814,6 +1815,7 @@ const memSetSoftSwitch = (addr: number, value: number) => {
                         sccChannelTxByte(0, value & 0xFF)
                     } else {
                         sccWr[0][reg & 0x0F] = value & 0xFF
+                        notifySccConfigWrite(0, reg & 0x0F, value & 0xFF)
                     }
                     sccRegSelect[0] = 0
                 }

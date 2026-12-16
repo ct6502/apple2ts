@@ -123,12 +123,55 @@ export const sccInterruptPending = () =>
 // the identity query decoder. The transmitter completes instantly here, so
 // every byte relatches the transmit interrupt condition - that is what keeps
 // the ROM serial ISR pulling the next byte out of GS/OS's output queue.
+// Both SCC channels can drive a printer here: channel A is the IIgs built-in
+// printer port (PR#1 and the IIe slot-1 firmware) and channel B is the modem
+// port, which GS/OS's ImageWriter driver opens for a print job. IIgs MIDI
+// software (Music Construction Set, The Music Studio) also streams note
+// messages to the modem port: measured 4000 and 2633 transmitted bytes while
+// those programs booted, all on channel B and all valid MIDI. When the printer
+// window was open, every one of those notes reached the ImageWriter II decoder
+// and its print sound. A real machine has one device per port, so channel B
+// only feeds the built-in printer while a print job owns it: the job starts at
+// the ImageWriter ESC '?' identity query (GS/OS sends ESC 'H' reset first) and
+// ends when the port's clock configuration changes, which is what a MIDI
+// program does when it takes the port over (measured MIDI configs: WR4 = $84
+// with the baud-rate divisor WR12/WR13 left at 0, i.e. external clock - no
+// async printer can run from that).
+let sccPrinterArmedB = false // a GS/OS print job owns SCC channel B
+let sccPrinterEscPendingB = false // saw ESC, waiting to see if 'H' / '?' follows
+const sccPrinterArmConfig = new Uint8Array(16) // WR file at the moment the job was opened
+// WR4/WR11/WR12/WR13: clock mode, Tx/Rx clock sources and baud-rate divisor.
+const SCC_PRINTER_CONFIG_REGS = [4, 11, 12, 13]
+// A print job's own programming of the port happens before it identifies the
+// printer, so only a *changed* value means another device owns the channel now.
+export const notifySccConfigWrite = (channel: number, reg: number, value: number) => {
+  if (channel !== 0 || !sccPrinterArmedB) return
+  if (!SCC_PRINTER_CONFIG_REGS.includes(reg)) return
+  if (sccPrinterArmConfig[reg] !== (value & 0xFF)) sccPrinterArmedB = false
+}
 export const sccChannelTxByte = (channel: number, value: number) => {
+  const byte = value & 0xFF
   // The printer's identity reply is part of the device, not the UI: queue it
   // before the driver's next status poll.
-  answerPrinterIdentityQuery(channel, value)
-  sccPrevTxByte[channel] = value & 0xFF
-  sccPrinterSink?.(value)
+  answerPrinterIdentityQuery(channel, byte)
+  if (channel === 1 || sccPrinterArmedB) {
+    sccPrinterSink?.(byte)
+  } else if (byte === 0x1B) {
+    // Hold a lone ESC until the next byte says whether this is the printer's
+    // ESC 'H' / ESC '?' opening sequence; MIDI traffic normally never emits one.
+    sccPrinterEscPendingB = true
+  } else if (sccPrinterEscPendingB && (byte === 0x48 || byte === 0x3F)) {
+    sccPrinterSink?.(0x1B)
+    sccPrinterSink?.(byte)
+    sccPrinterEscPendingB = false
+    if (byte === 0x3F) {
+      sccPrinterArmedB = true
+      sccPrinterArmConfig.set(sccWr[0])
+    }
+  } else {
+    sccPrinterEscPendingB = false
+  }
+  sccPrevTxByte[channel] = byte
   sccTxIrqCondition[channel] = true
 }
 // Take the next received character. The Z85C30 shows the receive buffer in two
@@ -192,6 +235,8 @@ export const iigsClearInterrupts = () => {
   for (const queue of sccRxQueue) queue.length = 0
   sccPrevTxByte[0] = -1
   sccPrevTxByte[1] = -1
+  sccPrinterArmedB = false
+  sccPrinterEscPendingB = false
   iigsIrqState.vgcIntReg = 0
   iigsIrqLevelDirty = true
   iigsRegisters[0x23] = 0;
