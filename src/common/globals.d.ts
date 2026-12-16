@@ -19,6 +19,8 @@ declare global {
       diskicons: string;
       runningGuy: string;
       dotCursor: string;
+      // Models
+      apple2Model: string;
       // Audio
       driveMotor: string;
       driveTrackOffEnd: string;

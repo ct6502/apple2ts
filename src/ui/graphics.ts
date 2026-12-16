@@ -11,7 +11,7 @@ import { convertTextPageValueToASCII, COLOR_MODE, TEST_GRAPHICS, hiresLineToAddr
 import { convertColorsToRGBA, getHiresColors, getHiresGreen } from "./graphicshgr"
 import { i18n } from "../i18n"
 import { TEXT_AMBER, TEXT_GREEN, TEXT_WHITE, loresAmber, loresColors, loresGreen, loresWhite, translateDHGR } from "./graphicscolors"
-import { getColorMode, getCrtDistortion, getGhosting, getMonitorMode, getShowScanlines, getTheme, isCanvasOnlyTheme, isEmbedMode, isGameMode } from "./ui_settings"
+import { getColorMode, getCrtDistortion, getGhosting, getMonitorMode, getShowScanlines, getTheme, isCanvasOnlyTheme, isEmbedMode, isGameMode, isVirtualTheme } from "./ui_settings"
 import { doCRTStartup } from "./crtstartup"
 import { getPreferenceRetroIIGSColor, getPreferenceRetroSkin, RETRO_SKIN } from "./localstorage"
 import { RETRO_IIGS_COLORS } from "./retro/retroskincolors"
@@ -1519,6 +1519,19 @@ export const getCanvasSize = () => {
   }
   let width = window.innerWidth ? window.innerWidth : window.outerWidth
   let height = window.innerHeight ? window.innerHeight : (window.outerHeight - 150)
+  if (isVirtualTheme()) {
+    // The canvas only feeds the monitor of the full-window 3D model: match the
+    // window for sharp text up close, and keep the usual margins so the IIgs
+    // border has room around the picture.
+    xmargin = 0.075
+    ymargin = 0.075
+    if (width / screenRatio > height) {
+      width = height * screenRatio
+    } else {
+      height = width / screenRatio
+    }
+    return [Math.floor(width), Math.floor(height)]
+  }
   if (isCanvasFullScreen) {
     const screenWidth = height * (1 - 2 * ymargin) * screenRatio
     if (screenWidth <= width) {

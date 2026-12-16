@@ -24,7 +24,7 @@ import DiskCollectionPanel from "./diskdialog/diskcollectionpanel"
 import { handleSetTheme, hasDialogMessageContext } from "./ui_utilities"
 import DiskInterface from "./devices/disk/diskinterface"
 import TouchJoystick from "./controls/touchjoystick"
-import { getTheme, isEmbedMode, isGameMode, isMinimalTheme, setHelpText, getColorMode } from "./ui_settings"
+import { getTheme, isEmbedMode, isGameMode, isMinimalTheme, isVirtualTheme, setHelpText, getColorMode } from "./ui_settings"
 import { messagelistener } from "./api/messagelistener"
 import { CRTStartup } from "./graphics"
 import { startRemoteControlBridge } from "./api/remotecontrol"
@@ -225,6 +225,19 @@ const DisplayApple2 = () => {
 
   if (isEmbedMode() || isHeadlessRemoteControl()) {
     return <Apple2Canvas {...props} />
+  }
+
+  // The Virtual theme shows nothing but the 3D model, with the emulator screen
+  // on its monitor. The Shift+Esc control panel is drawn onto that screen.
+  if (isVirtualTheme()) {
+    return (
+      <>
+        <Apple2Canvas {...props} />
+        <FileInput {...props} />
+        <RetroMenuRenderer displayProps={props} />
+        {hasDialogMessageContext() && <DialogMessage updateDisplay={updateDisplay} />}
+      </>
+    )
   }
 
   return (

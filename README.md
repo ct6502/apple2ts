@@ -426,4 +426,6 @@ Dongsu Jang — Implemented a CLI/server interface with REST APIs.
 
 Silver CJK Pixel Font is courtesy of [Poppy Works](https://poppyworks.itch.io/silver), and is used under a CC BY 4.0 license.
 
+The Virtual theme's 3D model is ["Apple II Computer"](https://sketchfab.com/3d-models/apple-ii-computer-b5d316548d634f16a72dd503db0aa01b) by [dark_igorek](https://sketchfab.com/dark_igorek), used under a [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) license. It was optimized for the web: its textures were re-encoded as WebP, duplicate texture coordinates were removed, and its geometry was compressed.
+
 [Turtle icon created by Freepik - Flaticon](https://www.flaticon.com/free-icons/turtle)

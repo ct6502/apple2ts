@@ -247,6 +247,22 @@ msgctxt "themes.minimal"
 msgid "Minimal"
 msgstr "Minimalisé"
 
+msgctxt "themes.virtual"
+msgid "Virtual"
+msgstr "Virtuel"
+
+msgctxt "virtual.viewLabel"
+msgid "3D view of an Apple II"
+msgstr "Vue 3D d'un Apple II"
+
+msgctxt "virtual.loading"
+msgid "Loading the 3D model... {{percent}}%"
+msgstr "Chargement du modèle 3D... {{percent}} %"
+
+msgctxt "virtual.unavailable"
+msgid "The 3D view is unavailable, so the standard screen is shown instead."
+msgstr "La vue 3D n'est pas disponible, l'écran standard est donc affiché à la place."
+
 #, fuzzy
 msgctxt "debug.helpTab"
 msgid "Help"
@@ -1378,6 +1394,11 @@ msgctxt "help.resourceLinks.silverCjkFont"
 msgid "Silver CJK Pixel Font"
 msgstr "Silver CJK Pixel Font"
 
+#. Keep the model title, the author name and the license name unchanged.
+msgctxt "help.resourceLinks.apple2Model"
+msgid "3D model: “Apple II Computer” by dark_igorek (CC BY 4.0)"
+msgstr "Modèle 3D: « Apple II Computer » par dark_igorek (CC BY 4.0)"
+
 #, fuzzy
 msgctxt "messages.loading"
 msgid "Loading..."
@@ -2149,6 +2170,10 @@ msgstr "Sombre"
 msgctxt "linkBuilder.themes.minimal"
 msgid "Minimal"
 msgstr "Minimal"
+
+msgctxt "linkBuilder.themes.virtual"
+msgid "Virtual"
+msgstr "Virtuel"
 
 msgctxt "linkBuilder.ramDiskSizes.512"
 msgid "512"

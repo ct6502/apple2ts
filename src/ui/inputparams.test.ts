@@ -28,13 +28,13 @@ jest.mock("./devices/vera/verasdicon", () => ({
 import { handleFragment, handleInputParams } from "./inputparams"
 import { APP_MACHINE_NAMES } from "../common/app_target"
 import { getPreferenceMachineName, getPreferenceSlotConfig, getPreferenceVeraSlot, PREFERENCE_SLOT_CONFIG_CLASSIC_KEY, PREFERENCE_SLOT_CONFIG_GS_KEY } from "./localstorage"
-import { getTabView, getUIStateBoolean, setTabView } from "./ui_settings"
+import { getTabView, getTheme, getUIStateBoolean, isMinimalTheme, isVirtualTheme, setAppMode, setTabView, setTheme } from "./ui_settings"
 import { getPanelTabVisibility } from "./panels/paneltabs"
 import { SETTINGS_CHANGED_EVENT } from "./settingschange"
 import { handleSetDiskFromURL, handleSetDiskSwapperFromURLs, resetAllDiskDrives } from "./devices/disk/driveprops"
 import { handleSetVeraSdFromURL } from "./devices/vera/verasdicon"
 import * as main2worker from "./main2worker"
-import { RUN_MODE } from "../common/utility"
+import { RUN_MODE, UI_THEME } from "../common/utility"
 
 describe("handleInputParams slot configuration", () => {
   beforeEach(() => {
@@ -223,6 +223,26 @@ describe("handleInputParams slot configuration", () => {
     } finally {
       passSetIigsRomVersion.mockRestore()
     }
+  })
+})
+
+describe("handleInputParams theme", () => {
+  afterEach(() => {
+    setTheme(UI_THEME.CLASSIC)
+    setAppMode("")
+  })
+
+  test("selects the Virtual theme", () => {
+    handleInputParams("theme=Virtual")
+    expect(getTheme()).toBe(UI_THEME.VIRTUAL)
+    expect(isVirtualTheme()).toBe(true)
+  })
+
+  // Embedded pages show the bare emulator canvas, so the 3D view stays off.
+  test("keeps the embedded canvas-only display", () => {
+    handleInputParams("theme=virtual&appmode=embed")
+    expect(isVirtualTheme()).toBe(false)
+    expect(isMinimalTheme()).toBe(true)
   })
 })
 

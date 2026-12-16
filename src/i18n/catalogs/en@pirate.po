@@ -217,6 +217,22 @@ msgctxt "themes.minimal"
 msgid "Minimal"
 msgstr "Bare Bones"
 
+msgctxt "themes.virtual"
+msgid "Virtual"
+msgstr "Phantom"
+
+msgctxt "virtual.viewLabel"
+msgid "3D view of an Apple II"
+msgstr "A 3D spyglass view o' an Apple II"
+
+msgctxt "virtual.loading"
+msgid "Loading the 3D model... {{percent}}%"
+msgstr "Haulin' in the 3D model... {{percent}}%"
+
+msgctxt "virtual.unavailable"
+msgid "The 3D view is unavailable, so the standard screen is shown instead."
+msgstr "The 3D spyglass be broken, so ye get the plain screen instead."
+
 msgctxt "debug.helpTab"
 msgid "Help"
 msgstr "SOS"
@@ -1306,6 +1322,11 @@ msgctxt "help.resourceLinks.silverCjkFont"
 msgid "Silver CJK Pixel Font"
 msgstr "Silver CJK Pixel Font"
 
+#. Keep the model title, the author name and the license name unchanged.
+msgctxt "help.resourceLinks.apple2Model"
+msgid "3D model: “Apple II Computer” by dark_igorek (CC BY 4.0)"
+msgstr ""
+
 msgctxt "messages.loading"
 msgid "Loading..."
 msgstr "Loadin'..."
@@ -2010,6 +2031,10 @@ msgstr "Dead o' Night"
 msgctxt "linkBuilder.themes.minimal"
 msgid "Minimal"
 msgstr "Bare Bones"
+
+msgctxt "linkBuilder.themes.virtual"
+msgid "Virtual"
+msgstr "Phantom"
 
 msgctxt "linkBuilder.ramDiskSizes.512"
 msgid "512"

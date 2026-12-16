@@ -208,6 +208,22 @@ msgctxt "themes.minimal"
 msgid "Minimal"
 msgstr "بسيط"
 
+msgctxt "themes.virtual"
+msgid "Virtual"
+msgstr "افتراضي"
+
+msgctxt "virtual.viewLabel"
+msgid "3D view of an Apple II"
+msgstr "عرض ثلاثي الأبعاد لجهاز Apple II"
+
+msgctxt "virtual.loading"
+msgid "Loading the 3D model... {{percent}}%"
+msgstr "جاري تحميل النموذج ثلاثي الأبعاد... {{percent}}%"
+
+msgctxt "virtual.unavailable"
+msgid "The 3D view is unavailable, so the standard screen is shown instead."
+msgstr "العرض ثلاثي الأبعاد غير متاح، لذا تُعرض الشاشة القياسية بدلاً منه."
+
 msgctxt "debug.helpTab"
 msgid "Help"
 msgstr "المساعدة"
@@ -1160,6 +1176,11 @@ msgctxt "help.resourceLinks.silverCjkFont"
 msgid "Silver CJK Pixel Font"
 msgstr "Silver CJK Pixel Font"
 
+#. Keep the model title, the author name and the license name unchanged.
+msgctxt "help.resourceLinks.apple2Model"
+msgid "3D model: “Apple II Computer” by dark_igorek (CC BY 4.0)"
+msgstr "نموذج ثلاثي الأبعاد: “Apple II Computer” بواسطة dark_igorek (CC BY 4.0)"
+
 msgctxt "messages.loading"
 msgid "Loading..."
 msgstr "جاري التحميل..."
@@ -1854,6 +1875,10 @@ msgstr "داكن"
 msgctxt "linkBuilder.themes.minimal"
 msgid "Minimal"
 msgstr "بسيط"
+
+msgctxt "linkBuilder.themes.virtual"
+msgid "Virtual"
+msgstr "افتراضي"
 
 msgctxt "linkBuilder.ramDiskSizes.512"
 msgid "512"

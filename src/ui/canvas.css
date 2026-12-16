@@ -7,6 +7,16 @@
   width: max-content;
 }
 
+/* The Virtual theme's 3D view fills the window. The emulator canvas behind it
+   only feeds the model's monitor, and is shown centered if WebGL is missing. */
+body.virtual-theme .canvas-text {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  place-content: center;
+  overflow: hidden;
+}
+
 .canvas-text::before {
   content: "";
   position: absolute;

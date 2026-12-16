@@ -1,15 +1,17 @@
 import { COLOR_MODE, MONITOR_MODE, UI_THEME } from "../common/utility"
 import { getPreferenceRetroSkin, RETRO_SKIN } from "./localstorage"
-import { isMinimalTheme } from "./ui_settings"
+import { isEmbedMode, isMinimalTheme } from "./ui_settings"
 import { Color, Palette } from "viridis"
 import type { PaletteName } from "viridis"
 
 export const handleSetTheme = (theme: UI_THEME) => {
-  if (theme == UI_THEME.DARK || theme == UI_THEME.MINIMAL) {
+  if (theme == UI_THEME.DARK || theme == UI_THEME.MINIMAL || theme == UI_THEME.VIRTUAL) {
     document.body.classList.add("dark-mode")
   } else {
     document.body.classList.remove("dark-mode")
   }
+  // Embedded pages keep the bare canvas even when the Virtual theme is chosen.
+  document.body.classList.toggle("virtual-theme", theme == UI_THEME.VIRTUAL && !isEmbedMode())
 }
 
 export const isFileSystemApiSupported = () => {
@@ -163,4 +165,5 @@ export const themeLabels = (t: (key: string) => string) => [
   t("themes.classic"),
   t("themes.dark"),
   t("themes.minimal"),
+  t("themes.virtual"),
 ]

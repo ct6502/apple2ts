@@ -1,4 +1,4 @@
-import { KeyboardEvent, MouseEvent as ReactMouseEvent, useEffect, useRef, useState } from "react"
+import { KeyboardEvent, MouseEvent as ReactMouseEvent, Suspense, lazy, useEffect, useRef, useState } from "react"
 import "./canvas.css"
 import {
   passSetRunMode, passKeyboardState,
@@ -26,7 +26,7 @@ import { handleCopyToClipboard } from "./copycanvas"
 import { handleSaveStateToDownload } from "./save_restore_ui"
 import { handleSetCPUState } from "./controller"
 import { setPreferenceSpeedMode } from "./localstorage"
-import { getLowercaseMode, getShowScanlines, isCanvasOnlyTheme, isMinimalTheme, getTheme, getArrowKeysAsJoystick, isEmbedMode, getUIStateBoolean } from "./ui_settings"
+import { getLowercaseMode, getShowScanlines, isCanvasOnlyTheme, isMinimalTheme, getTheme, getArrowKeysAsJoystick, isEmbedMode, getUIStateBoolean, isVirtualTheme } from "./ui_settings"
 import { KeyboardControl } from "./controls/keyboardcontrol"
 import { OPEN_APPLE, CLOSED_APPLE, adbModifierRole, isOpenAppleCode, isClosedAppleCode } from "./adbmodifiers"
 import HgrMagnifier from "./hgrmagnifier"
@@ -34,6 +34,9 @@ import { useGlobalContext } from "./globalcontext"
 import { toggleScanlines } from "./ui_utilities"
 import { getMouseButtonReleaseEvents } from "./mouseevent"
 import { FramePacer } from "./framepacer"
+
+// three.js and the 3D model are only fetched when the Virtual theme is in use.
+const VirtualDisplay = lazy(() => import("./virtual/virtualdisplay"))
 
 let resizeTimer = 0
 let resizeFrame = 0
@@ -778,6 +781,10 @@ const Apple2Canvas = (props: DisplayProps) => {
 
   const isTouchDevice = "ontouchstart" in document.documentElement
   const noBackgroundImage = isTouchDevice || isCanvasFullScreen || isCanvasOnlyTheme()
+  // The Virtual theme covers the canvas with its 3D view, which shows the
+  // canvas on the model's own monitor, so there is no bezel or border to draw.
+  const isVirtual = isVirtualTheme()
+  const showMonitorFrame = !noBackgroundImage && !isVirtual
 
   // useEffect(() => {
   //   if (handleGetOverrideHires() && updateHgr) {
@@ -797,7 +804,7 @@ const Apple2Canvas = (props: DisplayProps) => {
   const machineTraits = getMachineTraits(machine)
   const bgImg = machineTraits.isApple2Plus ?
     window.assetRegistry.bgImgApple2Plus : window.assetRegistry.bgImage
-  const backgroundImage = noBackgroundImage ? "" : `url("${new URL(bgImg, document.baseURI).href}")`
+  const backgroundImage = showMonitorFrame ? `url("${new URL(bgImg, document.baseURI).href}")` : ""
 
   return (
     <span className="canvas-text scanline-gradient"
@@ -808,8 +815,8 @@ const Apple2Canvas = (props: DisplayProps) => {
         style={{
           cursor: cursor,
           borderColor: (machineTraits.isApple2Plus || getTheme() === UI_THEME.DARK) ? "black" : "#583927",
-          borderRadius: noBackgroundImage ? "0" : "18px",
-          borderWidth: (noBackgroundImage || machineTraits.isApple2Plus) ? "0" : "2px",
+          borderRadius: showMonitorFrame ? "18px" : "0",
+          borderWidth: (!showMonitorFrame || machineTraits.isApple2Plus) ? "0" : "2px",
         }}
         width={width} height={height}
         tabIndex={0}
@@ -831,7 +838,8 @@ const Apple2Canvas = (props: DisplayProps) => {
         width={640} height={400} />
       {handleGetOverrideHires() && <HgrMagnifier mainCanvas={mainCanvas}
         mouseLoc={magnifierMouseLoc} lockHgrMagnifier={lockHgrMagnifier} />}
-      {!isEmbedMode() && <KeyboardControl />}
+      {isVirtual && <Suspense fallback={null}><VirtualDisplay /></Suspense>}
+      {!isEmbedMode() && !isVirtual && <KeyboardControl />}
     </span>
   )
 }

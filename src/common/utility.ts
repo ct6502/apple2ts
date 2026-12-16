@@ -216,6 +216,7 @@ export enum UI_THEME {
   CLASSIC,
   DARK,
   MINIMAL,
+  VIRTUAL,
 }
 
 export enum ERROR_CODE {
@@ -229,6 +230,7 @@ export const UI_THEMES = [
   { value: UI_THEME.CLASSIC, name: "Classic", queryValue: "classic" },
   { value: UI_THEME.DARK, name: "Dark", queryValue: "dark" },
   { value: UI_THEME.MINIMAL, name: "Minimal", queryValue: "minimal" },
+  { value: UI_THEME.VIRTUAL, name: "Virtual", queryValue: "virtual" },
 ] as const
 
 export const themeToName = (theme: UI_THEME) => {

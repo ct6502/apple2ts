@@ -247,6 +247,22 @@ msgctxt "themes.minimal"
 msgid "Minimal"
 msgstr "簡約"
 
+msgctxt "themes.virtual"
+msgid "Virtual"
+msgstr "虛擬"
+
+msgctxt "virtual.viewLabel"
+msgid "3D view of an Apple II"
+msgstr "Apple II 的 3D 檢視"
+
+msgctxt "virtual.loading"
+msgid "Loading the 3D model... {{percent}}%"
+msgstr "正在載入 3D 模型... {{percent}}%"
+
+msgctxt "virtual.unavailable"
+msgid "The 3D view is unavailable, so the standard screen is shown instead."
+msgstr "無法使用 3D 檢視，因此改為顯示標準畫面。"
+
 #, fuzzy
 msgctxt "debug.helpTab"
 msgid "Help"
@@ -1338,6 +1354,11 @@ msgctxt "help.resourceLinks.silverCjkFont"
 msgid "Silver CJK Pixel Font"
 msgstr "Silver CJK Pixel Font"
 
+#. Keep the model title, the author name and the license name unchanged.
+msgctxt "help.resourceLinks.apple2Model"
+msgid "3D model: “Apple II Computer” by dark_igorek (CC BY 4.0)"
+msgstr "3D 模型：dark_igorek 的「Apple II Computer」(CC BY 4.0)"
+
 #, fuzzy
 msgctxt "messages.loading"
 msgid "Loading..."
@@ -2161,6 +2182,10 @@ msgstr "深色"
 msgctxt "linkBuilder.themes.minimal"
 msgid "Minimal"
 msgstr "簡約"
+
+msgctxt "linkBuilder.themes.virtual"
+msgid "Virtual"
+msgstr "虛擬"
 
 msgctxt "linkBuilder.ramDiskSizes.512"
 msgid "512"

@@ -239,6 +239,7 @@ const LinkBuilder = () => {
     t("linkBuilder.themes.classic"),
     t("linkBuilder.themes.dark"),
     t("linkBuilder.themes.minimal"),
+    t("linkBuilder.themes.virtual"),
   ]
   const themeParams = UI_THEMES.map(option => option.queryValue)
 

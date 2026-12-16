@@ -182,3 +182,8 @@ export const isMinimalTheme = () => {
 export const isCanvasOnlyTheme = () => {
   return isMinimalTheme()
 }
+// The Virtual theme replaces the whole interface with a full-window 3D model of
+// an Apple II whose monitor shows the emulator canvas.
+export const isVirtualTheme = () => {
+  return uiState.theme == UI_THEME.VIRTUAL && !isEmbedMode()
+}

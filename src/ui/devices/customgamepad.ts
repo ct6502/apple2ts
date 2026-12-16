@@ -22,6 +22,8 @@ export class CustomGamepad implements Gamepad  {
   mapping: GamepadMappingType
   timestamp: number
   vibrationActuator: GamepadHapticActuator
+  // WebXR's Gamepad extension (pulled in by the three.js types) adds these.
+  hapticActuators: readonly GamepadHapticActuator[] = []
 
   constructor(buttons = [false, false], axes = [0, 0]) {
     const gamepadButtons = getDefaultButtons()
@@ -34,15 +36,19 @@ export class CustomGamepad implements Gamepad  {
     this.index = 0
     this.mapping = "standard"
     this.timestamp = Date.now()
-    this.vibrationActuator = {
+    const vibrationActuator = {
       // playEffect: function (type: GamepadHapticEffectType, params?: GamepadEffectParameters): Promise<GamepadHapticsResult> {
       playEffect: function (): Promise<GamepadHapticsResult> {
         return Promise.resolve("complete")
+      },
+      pulse: function (): Promise<boolean> {
+        return Promise.resolve(true)
       },
       reset: function (): Promise<GamepadHapticsResult> {
         return Promise.resolve("complete")
       }
     }
+    this.vibrationActuator = vibrationActuator
   }
 
   setButtons(buttons: boolean[]) {

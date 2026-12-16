@@ -98,6 +98,10 @@ export const DefaultHelpContent = ({
       label: t("help.resourceLinks.silverCjkFont"),
       href: "https://poppyworks.itch.io/silver",
     },
+    {
+      label: t("help.resourceLinks.apple2Model"),
+      href: "https://sketchfab.com/3d-models/apple-ii-computer-b5d316548d634f16a72dd503db0aa01b",
+    },
   ] as const
 
   return <>
