@@ -28,11 +28,10 @@ module.exports = {
   moduleNameMapper: {
     "\\.(css)$": "<rootDir>/src/test/stylemock.cjs",
   },
-  // viridis and its dependency smath ship ESM-only ("type": "module") with no CJS
-  // build, so they must be transformed rather than treated as CommonJS.
+  // viridis/smath and three's ESM-backed entry need transformation under Jest.
   // Keep the default pnp entry.
   transformIgnorePatterns: [
-    "/node_modules/(?!(viridis|smath)/)",
+    "/node_modules/(?!(viridis|smath|three)/)",
     "\\.pnp\\.[^\\/]+$",
   ],
 }

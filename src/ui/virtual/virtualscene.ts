@@ -33,6 +33,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js"
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js"
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js"
 import { FramePacer } from "../framepacer"
+import { DiskDoorAnimation, DOOR_HINGE, splitDriveDoorGeometry } from "./virtualdrives"
 import {
   combineCameraMoveSteps,
   easeInOutCubic,
@@ -56,10 +57,12 @@ export type VirtualSceneOptions = {
   // Picture lines to draw scanlines over, or 0 when scanlines are off.
   getScanlineCount: () => number
   isDriveActive: (target: DriveTarget) => boolean
+  getDriveMedia: (target: DriveTarget) => { filename: string, revision: number }
+  onDriveMediaChange: (target: DriveTarget, inserted: boolean) => void
   // Called once the first frame showing the model has been drawn.
   onLoad: () => void
   onError: (error: unknown) => void
-  onSelect: (target: VirtualFocusTarget | null) => void
+  onSelect: (target: VirtualFocusTarget | null, clientX: number, clientY: number) => void
 }
 
 type CameraView = { position: Vector3, target: Vector3 }
@@ -154,6 +157,8 @@ export class VirtualScene {
   private readonly focusBoxes = new Map<VirtualFocusTarget, Box3>()
   private readonly hoverMaterials = new Map<VirtualFocusTarget, MeshStandardMaterial[]>()
   private readonly lamps = new Map<DriveTarget, { material: MeshBasicMaterial, glow: Sprite }>()
+  private readonly doors = new Map<DriveTarget, { pivot: Object3D, animation: DiskDoorAnimation }>()
+  private readonly reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)")
   private readonly scanlineUniforms = {
     scanlineStrength: { value: 0 },
     scanlineCount: { value: 192 },
@@ -168,6 +173,7 @@ export class VirtualScene {
   private hovered: VirtualFocusTarget | null = null
   private hoverPoint: [number, number] | null = null
   private multiTouch = false
+  private pendingTap: { target: VirtualFocusTarget | null, clientX: number, clientY: number } | null = null
   private lastFrameTime: number | null = null
   // Nothing is drawn until the model can be shown complete.
   private visible = false
@@ -182,7 +188,7 @@ export class VirtualScene {
     this.renderer.toneMapping = NeutralToneMapping
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = PCFShadowMap
-    // Nothing that casts a shadow ever moves, so render the shadow map once.
+    // Refresh static shadows only when a drive door moves.
     this.renderer.shadowMap.autoUpdate = false
 
     this.scene.background = new Color(BACKGROUND)
@@ -215,6 +221,8 @@ export class VirtualScene {
     canvas.addEventListener("pointercancel", this.handlePointerCancel)
     canvas.addEventListener("pointermove", this.handlePointerMove)
     canvas.addEventListener("pointerleave", this.handlePointerLeave)
+    canvas.addEventListener("click", this.handleClick)
+    canvas.addEventListener("contextmenu", this.handleContextMenu)
     // Clicking the 3D view must not move keyboard focus by itself: only
     // selecting the monitor, a drive or empty space decides where keys go.
     canvas.addEventListener("mousedown", this.preventFocusChange)
@@ -247,6 +255,8 @@ export class VirtualScene {
     canvas.removeEventListener("pointercancel", this.handlePointerCancel)
     canvas.removeEventListener("pointermove", this.handlePointerMove)
     canvas.removeEventListener("pointerleave", this.handlePointerLeave)
+    canvas.removeEventListener("click", this.handleClick)
+    canvas.removeEventListener("contextmenu", this.handleContextMenu)
     canvas.removeEventListener("mousedown", this.preventFocusChange)
     canvas.removeEventListener("keydown", this.handleKeyDown)
     canvas.removeEventListener("keyup", this.handleKeyUp)
@@ -344,9 +354,33 @@ export class VirtualScene {
         }
       })
       this.hoverMaterials.set(target, materials)
-      if (target !== "monitor") this.addDriveLamp(target, node)
+      if (target !== "monitor") {
+        this.addDriveDoor(target, node)
+        this.addDriveLamp(target, node)
+      }
     }
     this.renderer.shadowMap.needsUpdate = true
+  }
+
+  private addDriveDoor(target: DriveTarget, drive: Object3D) {
+    const body = findMesh(drive)
+    if (!body) throw new Error(`The Virtual model has no ${target} mesh`)
+    const geometry = splitDriveDoorGeometry(body.geometry)
+    body.geometry = geometry.body
+    const door = new Mesh(geometry.door, body.material)
+    door.name = `${target}-door`
+    door.castShadow = true
+    door.receiveShadow = true
+    const pivot = new Object3D()
+    pivot.name = `${target}-door-hinge`
+    pivot.position.set(...DOOR_HINGE)
+    door.position.copy(pivot.position).negate()
+    pivot.add(door)
+    body.add(pivot)
+    const { filename, revision } = this.options.getDriveMedia(target)
+    const animation = new DiskDoorAnimation(filename, revision)
+    pivot.rotation.x = animation.angle
+    this.doors.set(target, { pivot, animation })
   }
 
   private setupScreen(mesh: Mesh) {
@@ -526,6 +560,19 @@ if (scanlineStrength > 0.0) {
     }
   }
 
+  private updateDoors(now: number) {
+    for (const [target, { pivot, animation }] of this.doors) {
+      const { filename, revision } = this.options.getDriveMedia(target)
+      if (animation.update(filename, now, this.reducedMotion.matches, revision)) {
+        this.options.onDriveMediaChange(target, Boolean(filename))
+      }
+      if (pivot.rotation.x !== animation.angle) {
+        pivot.rotation.x = animation.angle
+        this.renderer.shadowMap.needsUpdate = true
+      }
+    }
+  }
+
   private readonly tick = (time: number) => {
     // Match the rest of the GUI, which never redraws faster than 60 fps.
     if (!this.visible || !this.pacer.shouldRender(time)) return
@@ -540,6 +587,7 @@ if (scanlineStrength > 0.0) {
     }
     this.updateScreen()
     this.updateLamps()
+    this.updateDoors(time)
     this.renderer.render(this.scene, this.camera)
     if (this.revealPending) {
       this.revealPending = false
@@ -591,6 +639,7 @@ if (scanlineStrength > 0.0) {
   }
 
   private readonly handlePointerDown = (event: PointerEvent) => {
+    this.pendingTap = null
     this.pointers.set(event.pointerId, {
       x: event.clientX,
       y: event.clientY,
@@ -612,11 +661,30 @@ if (scanlineStrength > 0.0) {
     if (!isTap(event.clientX - start.x, event.clientY - start.y,
       performance.now() - start.time, event.pointerType)) return
     const target = this.pick(event.clientX, event.clientY)
-    if (target) this.focusOn(target)
-    this.options.onSelect(target)
+    this.pendingTap = { target, clientX: event.clientX, clientY: event.clientY }
+  }
+
+  private readonly handleClick = () => {
+    const tap = this.pendingTap
+    this.pendingTap = null
+    if (!tap) return
+    // Open on click, not pointerup: a touch's compatibility click would
+    // otherwise land on the newly opened popup's dismissal overlay.
+    if (tap.target) this.focusOn(tap.target)
+    this.options.onSelect(tap.target, tap.clientX, tap.clientY)
+  }
+
+  private readonly handleContextMenu = (event: MouseEvent) => {
+    event.preventDefault()
+    this.pendingTap = null
+    const target = this.pick(event.clientX, event.clientY)
+    if (target && target !== "monitor") {
+      this.options.onSelect(target, event.clientX, event.clientY)
+    }
   }
 
   private readonly handlePointerCancel = (event: PointerEvent) => {
+    this.pendingTap = null
     this.pointers.delete(event.pointerId)
     if (this.pointers.size === 0) this.multiTouch = false
     this.updateCursor()

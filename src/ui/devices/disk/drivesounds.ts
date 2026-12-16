@@ -6,6 +6,52 @@ let motorAudio: AudioDevice
 let trackSeekAudio: AudioDevice
 let trackOffEndAudio: AudioDevice
 let motorIsRunning = false
+let doorContext: AudioContext | undefined
+
+export const playDiskDoorSound = (inserted: boolean) => {
+  if (!isAudioEnabled() || typeof AudioContext === "undefined") return
+  if (!doorContext) {
+    doorContext = new AudioContext()
+    const context = doorContext
+    registerAudioContext(enable => {
+      if (!enable) void context.suspend().catch(error => {
+        console.error("Unable to mute the disk door sound", error)
+      })
+    })
+  }
+  const context = doorContext
+  const play = () => {
+    if (!isAudioEnabled()) return
+    const duration = inserted ? 0.12 : 0.16
+    const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * duration), context.sampleRate)
+    const samples = buffer.getChannelData(0)
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
+    const source = context.createBufferSource()
+    source.buffer = buffer
+    const filter = context.createBiquadFilter()
+    filter.type = "lowpass"
+    filter.frequency.value = inserted ? 1800 : 1200
+    const gain = context.createGain()
+    const now = context.currentTime
+    gain.gain.setValueAtTime(0.001, now)
+    gain.gain.linearRampToValueAtTime(0.2, now + 0.003)
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration)
+    source.connect(filter).connect(gain).connect(context.destination)
+    source.onended = () => {
+      source.disconnect()
+      filter.disconnect()
+      gain.disconnect()
+    }
+    source.start(now)
+  }
+  if (context.state === "suspended") {
+    void context.resume().then(play).catch(error => {
+      console.error("Unable to play the disk door sound", error)
+    })
+  } else {
+    play()
+  }
+}
 
 const playTrackOffEnd = () => {
   if (!trackOffEndAudio) {

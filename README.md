@@ -58,6 +58,15 @@ Apple2TS provides full emulation for 5.25" floppy drives, the IIgs's built-in 3.
 - **Curated IIgs titles**: clicking a card installs its disk(s) in the bays named by the catalog entry (`S7,D1`/`S7,D2` for SmartPort hard drives, `S5,D1`/`S5,D2` for 3.5" drives, `S6,D1`/`S6,D2` for 5.25" floppies) and applies the title's default machine parameters, such as `speed=14.3mhz` for accelerated titles or `speed=2.8mhz` for titles that require the stock clock. A single pinned disk keeps its bay and does not get a multi-disk badge; titles with more than one disk show the layered-disk badge, whose popup swaps the mounted standby disks.
 - **Covers & details**: each card shows a cover image (`public/disks/*`); clicking the image area below the cover opens the title's details page. Large disk images and covers are bundled compressed (`.zip`) and extracted in the browser.
 
+### Virtual Theme Drives
+
+The Virtual theme's two 3D Disk II drives represent S6,D1 (lower) and S6,D2
+(upper). Click, tap, or right-click either drive to open its standard disk menu.
+Their doors open when empty, close when a disk is inserted, and open then close
+when swapping images. Insert/eject latch sounds respect the emulator's audio
+setting, and reduced-motion preferences make door changes immediate. These
+visual effects do not delay disk operations.
+
 ### URL Parameters & Link Builder
 - **Multi-Disk Hashes**: Load multiple disks via comma-separated hash: `#disk1.woz,disk2.woz` or `#https://example.com/sideA.woz,https://example.com/sideB.woz`.
 - **Custom Disk Labels & Comments**: Append an optional display title separated by a pipe (`|`) to any disk entry (e.g., `#sideA.woz|Boot Disk,sideB.woz|Scenario Disk` or `&s6d1_1=save.dsk|Player Roster`). The custom title is displayed on the drive status and inside the quick-swap popup menu.

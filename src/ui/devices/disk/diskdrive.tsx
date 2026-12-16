@@ -208,6 +208,9 @@ type DiskDriveProps = {
   renderCount: number,
   setShowFileOpenDialog: (show: boolean, index: number, append?: boolean) => void,
   updateDisplay?: UpdateDisplay,
+  menuOnly?: boolean,
+  menuLocation?: [number, number],
+  onMenuClose?: () => void,
 }
 
 const DiskDrive = (props: DiskDriveProps) => {
@@ -367,7 +370,6 @@ const DiskDrive = (props: DiskDriveProps) => {
       prepWritableFile(index, writableFileHandle)
       await handleSaveWritableFile(index, writableFileHandle, true)
       dpropsTmp.diskHasChanges = false
-      // eslint-disable-next-line react-hooks/purity
       dpropsTmp.lastLocalFileWriteTime = Date.now()
       passSetDriveProps(dpropsTmp)
     }
@@ -492,6 +494,24 @@ const DiskDrive = (props: DiskDriveProps) => {
     },
   ]
 
+  const standbyMenuItems = validStandbyDisks.map((disk, idx) => {
+    const cleanFilename = getCleanDiskFilename(disk.filename)
+    return {
+      label: disk.comment ? `${cleanFilename} (${disk.comment})` : cleanFilename,
+      icon: faFloppyDisk,
+      isSelected: () => idx === standbyActiveIndex,
+      onClick: async () => {
+        setSwapperPopupLocation(undefined)
+        if (idx !== standbyActiveIndex) {
+          if (dprops.diskHasChanges && dprops.writableFileHandle) {
+            await handleSaveWritableFile(dprops.index, undefined, true)
+          }
+          await swapStandbyDisk(props.index, idx, undefined, triggerStandbyUpdate)
+        }
+      },
+    }
+  })
+
   return (
     <span
       className="flex-column"
@@ -506,6 +526,7 @@ const DiskDrive = (props: DiskDriveProps) => {
         event.stopPropagation()
         if (!isSlotDisabled) handleMenuClick(event)
       }}>
+      {!props.menuOnly && <>
       <span className="flex-row">
         <span className="flex-column" style={{ position: "relative" }}>
           <img className={`disk-image${isTouchDevice ? " disk-image-small" : ""}`}
@@ -541,9 +562,10 @@ const DiskDrive = (props: DiskDriveProps) => {
       <span className="flex-row">
         <span className={`default-font disk-status${isTouchDevice ? " disk-status-small" : ""}`}>{status}</span>
       </span>
+      </>}
 
       <PopupMenu
-        location={popupLocation}
+        location={isSlotDisabled ? undefined : (props.menuOnly ? props.menuLocation : popupLocation)}
         style={{
           padding: "5px",
           paddingLeft: "10px",
@@ -551,6 +573,7 @@ const DiskDrive = (props: DiskDriveProps) => {
         }}
         onClose={() => {
           setPopupLocation(undefined)
+          props.onMenuClose?.()
         }}
         menuItems={[[
           // Disk load
@@ -564,6 +587,12 @@ const DiskDrive = (props: DiskDriveProps) => {
             icon: faLayerGroup,
             isDisabled: dprops.filename.length === 0,
             onClick: () => { props.setShowFileOpenDialog(true, props.index, true) }
+          },
+          {
+            label: t("disk.standbyDisks"),
+            icon: faLayerGroup,
+            isVisible: () => Boolean(props.menuOnly && hasMultipleDisks),
+            subMenu: standbyMenuItems,
           },
           {
             label: t("disk.loadDiskFrom"),
@@ -804,26 +833,7 @@ const DiskDrive = (props: DiskDriveProps) => {
           onClose={() => {
             setSwapperPopupLocation(undefined)
           }}
-          menuItems={[
-            validStandbyDisks.map((disk, idx) => {
-              const cleanFilename = getCleanDiskFilename(disk.filename)
-              const displayName = disk.comment ? `${cleanFilename} (${disk.comment})` : cleanFilename
-              return {
-                label: displayName,
-                icon: faFloppyDisk,
-                isSelected: () => idx === standbyActiveIndex,
-                onClick: async () => {
-                  setSwapperPopupLocation(undefined)
-                  if (idx !== standbyActiveIndex) {
-                    if (dprops.diskHasChanges && dprops.writableFileHandle) {
-                      await handleSaveWritableFile(dprops.index, undefined, true)
-                    }
-                    await swapStandbyDisk(props.index, idx, undefined, triggerStandbyUpdate)
-                  }
-                },
-              }
-            }),
-          ]}
+          menuItems={[standbyMenuItems]}
         />
       )}
 

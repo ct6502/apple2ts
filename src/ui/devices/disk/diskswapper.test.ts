@@ -8,6 +8,7 @@ import {
   ejectAllDisks,
   getStandbyActiveIndex,
   getStandbyDisks,
+  getDriveMediaRevision,
   handleGetDriveProps,
   handleSetDiskData,
   setStandbyDisks,
@@ -70,6 +71,20 @@ const mount = (index: number, filename: string, marker: number) => {
 
 describe("disk swapper standby groups", () => {
   beforeEach(() => mockPassSetDriveNewData.mockClear())
+
+  test("tracks same-name mounts and swaps without treating worker activity as new media", async () => {
+    mount(2, "same.woz", 1)
+    const mounted = getDriveMediaRevision(2)
+    doSetUIDriveProps({ ...handleGetDriveProps(2), motorRunning: true })
+    expect(getDriveMediaRevision(2)).toBe(mounted)
+    mount(2, "same.woz", 2)
+    expect(getDriveMediaRevision(2)).toBe(mounted + 1)
+    setStandbyDisks(2, [standby(2, "same.woz", 2), standby(2, "same.woz", 3)])
+    await swapStandbyDisk(2, 1)
+    expect(getDriveMediaRevision(2)).toBe(mounted + 2)
+    ejectAllDisks(2)
+    expect(getDriveMediaRevision(2)).toBe(mounted + 3)
+  })
 
   test("every drive bay, slot 5 included, keeps its own group", () => {
     for (let index = 0; index < MAX_DRIVES; index++) {
@@ -175,6 +190,26 @@ describe("graphical slot-5 disk swapper", () => {
     else Reflect.deleteProperty(window, "showSaveFilePicker")
     if (originalAssets) Object.defineProperty(window, "assetRegistry", originalAssets)
     else Reflect.deleteProperty(window, "assetRegistry")
+  })
+
+  test("menu-only 3D drives retain the standard actions and expose the badge's swap menu", async () => {
+    mockPopupMenus.length = 0
+    const html = renderToStaticMarkup(React.createElement(DiskDrive, {
+      index: 4,
+      renderCount: 0,
+      setShowFileOpenDialog: jest.fn(),
+      menuOnly: true,
+      menuLocation: [100, 200],
+    }))
+    expect(html).not.toContain("disk-image")
+    const mainMenu = mockPopupMenus[0][0]
+    expect(mainMenu.some(item => item.label === "disk.insertBlankDisk")).toBe(true)
+    expect(mainMenu.some(item => item.label === "disk.writeProtectDisk")).toBe(true)
+    const swap = mainMenu.find(item => item.label === "disk.standbyDisks")!
+    expect(swap.isVisible!()).toBe(true)
+    expect(swap.subMenu!.map(item => item.label)).toEqual([disk1, disk2])
+    await swap.subMenu![1].onClick!()
+    expect(handleGetDriveProps(4).filename).toBe(disk2)
   })
 
   test.each([true, false])("dirty URL media swaps without Save As and survives a round trip (FileSystem API: %s)", async supported => {

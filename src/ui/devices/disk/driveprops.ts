@@ -74,6 +74,10 @@ const driveProps: DriveProps[] = [
   initDriveProps(4, 1, false), initDriveProps(5, 2, false),
 ]
 
+const driveMediaRevisions = Array.from({ length: MAX_DRIVES }, () => 0)
+
+export const getDriveMediaRevision = (index: number) => driveMediaRevisions[index]
+
 
 export const normalizeDownloadUrl = (url: string): string => {
   if (!url) return url
@@ -176,6 +180,7 @@ const setDiskData = (
   if (cloudData) {
     cloudData.fileSize = data.length
   }
+  driveMediaRevisions[index]++
   driveProps[index].filename = getCleanDiskFilename(filename)
   driveProps[index].diskData = data
   // A locked .2mg (2IMG flags bit 31) is read-only media: show the drive panel's
@@ -359,6 +364,7 @@ export const swapStandbyDisk = async (
   }
   standbyActiveIndex[driveIndex] = newDiskIndex
 
+  driveMediaRevisions[driveIndex]++
   driveProps[driveIndex].filename = target.filename
   driveProps[driveIndex].diskData = target.diskData
   driveProps[driveIndex].diskHasChanges = target.diskHasChanges
@@ -430,6 +436,7 @@ export const handleSetDiskWriteProtected = (
 }
 
 export const handleEjectDisk = (index: number) => {
+  driveMediaRevisions[index]++
   driveProps[index] = initDriveProps(index, driveProps[index].drive, driveProps[index].hardDrive)
   standbyDisks[index] = []
   standbyActiveIndex[index] = 0
@@ -437,6 +444,7 @@ export const handleEjectDisk = (index: number) => {
 }
 
 export const requestEjectDisk = (index: number) => {
+  driveMediaRevisions[index]++
   driveProps[index] = initDriveProps(index, driveProps[index].drive, driveProps[index].hardDrive)
   standbyDisks[index] = []
   standbyActiveIndex[index] = 0
