@@ -1,7 +1,7 @@
 import "./virtualdisplay.css"
 import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "../../i18n/useTranslation"
-import { getShowScanlines } from "../ui_settings"
+import { getShowScanlines, MACHINE_BOOT_EVENT } from "../ui_settings"
 import { isSuperHiResScreen, xmargin, ymargin } from "../graphics"
 import { getDriveMediaRevision, handleGetDriveProps } from "../devices/disk/driveprops"
 import DiskDrive from "../devices/disk/diskdrive"
@@ -38,6 +38,13 @@ const VirtualDisplay = (props: Pick<DisplayProps, "renderCount" | "updateDisplay
       setLoadState("error")
     }
     let scene: VirtualScene
+    let focusMonitorAfterLoad = false
+    const handleBoot = () => {
+      focusMonitorAfterLoad = true
+      scene.focusOn("monitor")
+      screenSource.focus({ preventScroll: true })
+      setDriveMenu(null)
+    }
     try {
       scene = new VirtualScene({
         canvas,
@@ -51,7 +58,10 @@ const VirtualDisplay = (props: Pick<DisplayProps, "renderCount" | "updateDisplay
           return { filename: handleGetDriveProps(index).filename, revision: getDriveMediaRevision(index) }
         },
         onDriveMediaChange: (_target, inserted) => playDiskDoorSound(inserted),
-        onLoad: () => setLoadState("ready"),
+        onLoad: () => {
+          setLoadState("ready")
+          if (focusMonitorAfterLoad) scene.focusOn("monitor")
+        },
         onError: reportError,
         onSelect: (target, clientX, clientY) => {
           // The monitor takes the keyboard for the Apple II; a drive or empty
@@ -69,7 +79,11 @@ const VirtualDisplay = (props: Pick<DisplayProps, "renderCount" | "updateDisplay
       queueMicrotask(() => reportError(error))
       return
     }
-    return () => scene.dispose()
+    window.addEventListener(MACHINE_BOOT_EVENT, handleBoot)
+    return () => {
+      window.removeEventListener(MACHINE_BOOT_EVENT, handleBoot)
+      scene.dispose()
+    }
   }, [hasWebGL])
 
   // The view stays black until the model is drawn, then fades in. Without

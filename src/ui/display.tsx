@@ -24,7 +24,7 @@ import DiskCollectionPanel from "./diskdialog/diskcollectionpanel"
 import { handleSetTheme, hasDialogMessageContext } from "./ui_utilities"
 import DiskInterface from "./devices/disk/diskinterface"
 import TouchJoystick from "./controls/touchjoystick"
-import { getTheme, isEmbedMode, isGameMode, isMinimalTheme, isVirtualTheme, setHelpText, getColorMode } from "./ui_settings"
+import { getTheme, isEmbedMode, isGameMode, isMinimalTheme, isVirtualTheme, setHelpText, getColorMode, MACHINE_BOOT_EVENT } from "./ui_settings"
 import { messagelistener } from "./api/messagelistener"
 import { CRTStartup } from "./graphics"
 import { startRemoteControlBridge } from "./api/remotecontrol"
@@ -133,6 +133,7 @@ const DisplayApple2 = () => {
           CRTStartup(ctx, colorMode)
         }
       }
+      window.dispatchEvent(new Event(MACHINE_BOOT_EVENT))
     })
 
     // Listen for binary data from VS Code extension

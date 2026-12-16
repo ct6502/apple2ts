@@ -66,6 +66,9 @@ Their doors open when empty, close when a disk is inserted, and open then close
 when swapping images. Insert/eject latch sounds respect the emulator's audio
 setting, and reduced-motion preferences make door changes immediate. These
 visual effects do not delay disk operations.
+When loading a disk boots the machine, the camera and keyboard focus return to
+the monitor automatically. Inserting a disk without booting leaves the view
+unchanged.
 
 ### URL Parameters & Link Builder
 - **Multi-Disk Hashes**: Load multiple disks via comma-separated hash: `#disk1.woz,disk2.woz` or `#https://example.com/sideA.woz,https://example.com/sideB.woz`.

@@ -4,6 +4,7 @@ import { handleGetMachineName } from "./main2worker"
 
 export const INFO_PANEL_COLLAPSED_EVENT = "apple2ts-info-panel-collapsed"
 export const DISK_LOAD_SUCCESS_EVENT = "apple2ts-disk-load-success"
+export const MACHINE_BOOT_EVENT = "apple2ts-machine-boot"
 
 // Unmodifiable initial UI state
 const initialUIState: Readonly<UIState> = {
