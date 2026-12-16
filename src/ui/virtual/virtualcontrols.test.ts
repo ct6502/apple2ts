@@ -3,6 +3,7 @@ import {
   getCameraMoveStep,
   getFramingDistance,
   getScreenTextureWindow,
+  isCaseLogoPoint,
   isTap,
   normalizeUvRange,
 } from "./virtualcontrols"
@@ -33,6 +34,15 @@ describe("Virtual theme pointer taps", () => {
     expect(isTap(8, 0, 100, "mouse")).toBe(false)
     expect(isTap(8, 0, 100, "touch")).toBe(true)
     expect(isTap(0, 0, 600, "touch")).toBe(false)
+  })
+
+  test("limits the settings hotspot to the case badge, not the surrounding case or underside", () => {
+    expect(isCaseLogoPoint({ x: -0.02, y: 0.119, z: 0.738 })).toBe(true)
+    expect(isCaseLogoPoint({ x: -0.41, y: 0.14, z: 0.63 })).toBe(true)
+    expect(isCaseLogoPoint({ x: 0.37, y: 0.1, z: 0.84 })).toBe(true)
+    expect(isCaseLogoPoint({ x: -0.48, y: 0.126, z: 0.77 })).toBe(false)
+    expect(isCaseLogoPoint({ x: -0.02, y: 0.085, z: 0.965 })).toBe(false)
+    expect(isCaseLogoPoint({ x: -0.02, y: -0.2, z: 0.738 })).toBe(false)
   })
 })
 

@@ -1,6 +1,6 @@
 import { act } from "react"
 import { createRoot } from "react-dom/client"
-import { SettingsDialog } from "./settingsdialog"
+import { openSettingsDialog, SettingsDialog } from "./settingsdialog"
 import { i18n, t } from "../../i18n"
 import { setTheme } from "../ui_settings"
 import { DEFAULT_SLOT_CONFIG_GS, UI_THEME } from "../../common/utility"
@@ -50,6 +50,32 @@ jest.mock("../../common/app_target", () => {
 
 // @ts-expect-error React act environment flag
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
+
+test("the case-logo action opens settings with keyboard focus and Escape restores emulator focus", () => {
+  const container = document.createElement("div")
+  const screen = document.createElement("canvas")
+  screen.tabIndex = 0
+  document.body.append(screen, container)
+  const root = createRoot(container)
+  try {
+    act(() => root.render(<SettingsDialog {...({ updateDisplay: jest.fn() } as unknown as DisplayProps)} dialogOnly />))
+    expect(container.querySelector("#tour-settings")).toBeNull()
+    screen.focus()
+    act(() => openSettingsDialog())
+    const overlay = container.querySelector<HTMLDivElement>(".modal-overlay")!
+    expect(overlay).not.toBeNull()
+    expect(document.activeElement).toBe(overlay)
+    act(() => overlay.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })))
+    expect(container.querySelector(".modal-overlay")).toBeNull()
+    expect(document.activeElement).toBe(screen)
+    act(() => openSettingsDialog())
+    expect(container.querySelector(".modal-overlay")).not.toBeNull()
+  } finally {
+    act(() => root.unmount())
+    container.remove()
+    screen.remove()
+  }
+})
 
 test("settings preserves the selected dark theme in a translated UI", () => {
   const language = i18n.getLanguage()

@@ -72,6 +72,9 @@ unchanged.
 
 ### Virtual Theme Keyboard
 
+Click or tap the Apple II logo on the computer case to open Settings without
+moving the camera.
+
 The 3D keyboard's keys depress with emulator keystrokes and return when released.
 Held keys stay down, including Shift and Control; typing in dialogs or using
 WASD to move the camera does not animate the keyboard. Command-R animates the

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faXmark, faGear } from "@fortawesome/free-solid-svg-icons"
 import { useTranslation } from "../../i18n/useTranslation"
@@ -21,7 +21,10 @@ import Tab from "../tab"
 
 const dialogPosition = [Math.max(window.innerWidth / 2 - 275, 0), Math.max(window.innerHeight / 2 - 400, 0)]
 
-export const SettingsDialog = (props: DisplayProps) => {
+const OPEN_SETTINGS_EVENT = "apple2ts-open-settings"
+export const openSettingsDialog = () => window.dispatchEvent(new Event(OPEN_SETTINGS_EVENT))
+
+export const SettingsDialog = (props: DisplayProps & { dialogOnly?: boolean }) => {
   const { t, language, changeLanguage } = useTranslation()
   const cardShortLabels = getCardShortLabels(t)
   const ramdiskValues = getRamdiskValues(t)
@@ -29,6 +32,23 @@ export const SettingsDialog = (props: DisplayProps) => {
   const dialogRef = useRef<HTMLDivElement>(null)
   const [offset, setOffset] = useState([0, 0])
   const [dragging, setDragging] = useState(false)
+
+  useEffect(() => {
+    const open = () => setShowDialog(true)
+    window.addEventListener(OPEN_SETTINGS_EVENT, open)
+    return () => window.removeEventListener(OPEN_SETTINGS_EVENT, open)
+  }, [])
+
+  useEffect(() => {
+    if (!showDialog) return
+    const previousFocus = document.activeElement
+    dialogRef.current?.parentElement?.focus({ preventScroll: true })
+    return () => {
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
+        previousFocus.focus({ preventScroll: true })
+      }
+    }
+  }, [showDialog])
 
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement, MouseEvent>) => {
     if (dialogRef.current) {
@@ -464,14 +484,14 @@ export const SettingsDialog = (props: DisplayProps) => {
   return (
     <div>
       {showDialog && builderDialog}
-      <button className="push-button"
+      {!props.dialogOnly && <button className="push-button"
         id="tour-settings"
         title={t("controls.settings")}
         onClick={() => {
           setShowDialog(true)
         }}>
         <FontAwesomeIcon icon={faGear} />
-      </button>
+      </button>}
     </div>
   )
 }

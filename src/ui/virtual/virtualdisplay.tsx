@@ -6,6 +6,7 @@ import { isSuperHiResScreen, xmargin, ymargin } from "../graphics"
 import { getDriveMediaRevision, handleGetDriveProps } from "../devices/disk/driveprops"
 import DiskDrive from "../devices/disk/diskdrive"
 import { playDiskDoorSound } from "../devices/disk/drivesounds"
+import { openSettingsDialog } from "../controls/settingsdialog"
 import { VirtualScene } from "./virtualscene"
 import { VIRTUAL_DRIVE_INDEX, type VirtualFocusTarget } from "./virtualcontrols"
 
@@ -64,6 +65,11 @@ const VirtualDisplay = (props: Pick<DisplayProps, "renderCount" | "updateDisplay
         },
         onError: reportError,
         onSelect: (target, clientX, clientY) => {
+          if (target === "settings") {
+            setDriveMenu(null)
+            openSettingsDialog()
+            return
+          }
           // The monitor takes the keyboard for the Apple II; a drive or empty
           // space hands it to the camera so WASD can move it.
           if (target === "monitor") {

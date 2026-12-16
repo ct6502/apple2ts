@@ -6,7 +6,9 @@ import { handleGetDriveProps } from "../devices/disk/driveprops"
 import { playDiskDoorSound } from "../devices/disk/drivesounds"
 import DiskDrive from "../devices/disk/diskdrive"
 import { MACHINE_BOOT_EVENT } from "../ui_settings"
+import { openSettingsDialog } from "../controls/settingsdialog"
 
+jest.mock("../controls/settingsdialog", () => ({ openSettingsDialog: jest.fn() }))
 jest.mock("./virtualscene", () => ({
   VirtualScene: jest.fn().mockImplementation(() => ({ dispose: jest.fn(), focusOn: jest.fn() })),
 }))
@@ -88,6 +90,12 @@ test("Virtual drive menus and sounds preserve camera control until a boot focuse
     expect(playDiskDoorSound).toHaveBeenNthCalledWith(2, false)
     expect(scene.focusOn).not.toHaveBeenCalled()
     expect(document.activeElement).toBe(container.querySelector("canvas"))
+
+    await act(async () => options.onSelect("drive1", 100, 200))
+    await act(async () => options.onSelect("settings", 480, 610))
+    expect(openSettingsDialog).toHaveBeenCalledTimes(1)
+    expect(scene.focusOn).not.toHaveBeenCalled()
+    expect(jest.mocked(DiskDrive).mock.calls.slice(-2).every(([menu]) => !menu.menuLocation)).toBe(true)
 
     await act(async () => options.onSelect("drive1", 100, 200))
     await act(async () => window.dispatchEvent(new Event(MACHINE_BOOT_EVENT)))

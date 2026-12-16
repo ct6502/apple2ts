@@ -30,6 +30,7 @@ import { CRTStartup } from "./graphics"
 import { startRemoteControlBridge } from "./api/remotecontrol"
 import RetroMenuRenderer from "./retro/retromenurenderer"
 import { DialogMessage } from "./dialog_message"
+import { SettingsDialog } from "./controls/settingsdialog"
 
 const isHeadlessRemoteControl = () => {
   try {
@@ -235,6 +236,7 @@ const DisplayApple2 = () => {
       <>
         <Apple2Canvas {...props} />
         <FileInput {...props} />
+        <SettingsDialog {...props} dialogOnly />
         <RetroMenuRenderer displayProps={props} />
         {hasDialogMessageContext() && <DialogMessage updateDisplay={updateDisplay} />}
       </>

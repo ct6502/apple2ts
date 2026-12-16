@@ -42,9 +42,11 @@ import {
   getCameraMoveStep,
   getFramingDistance,
   getScreenTextureWindow,
+  isCaseLogoPoint,
   isTap,
   normalizeUvRange,
   type VirtualFocusTarget,
+  type VirtualSelectTarget,
 } from "./virtualcontrols"
 
 type DriveTarget = Exclude<VirtualFocusTarget, "monitor">
@@ -64,7 +66,7 @@ export type VirtualSceneOptions = {
   // Called once the first frame showing the model has been drawn.
   onLoad: () => void
   onError: (error: unknown) => void
-  onSelect: (target: VirtualFocusTarget | null, clientX: number, clientY: number) => void
+  onSelect: (target: VirtualSelectTarget | null, clientX: number, clientY: number) => void
 }
 
 type CameraView = { position: Vector3, target: Vector3 }
@@ -169,15 +171,16 @@ export class VirtualScene {
     scanlineMargin: { value: 0 },
   }
   private model: Object3D | null = null
+  private caseBody: Object3D | null = null
   private screenTexture: CanvasTexture | null = null
   private screenSourceSize: [number, number] = [0, 0]
   private screenNormal = new Vector3(0, 0, 1)
   private glassAspect = 4 / 3
   private animation: CameraAnimation | null = null
-  private hovered: VirtualFocusTarget | null = null
+  private hovered: VirtualSelectTarget | null = null
   private hoverPoint: [number, number] | null = null
   private multiTouch = false
-  private pendingTap: { target: VirtualFocusTarget | null, clientX: number, clientY: number } | null = null
+  private pendingTap: { target: VirtualSelectTarget | null, clientX: number, clientY: number } | null = null
   private lastFrameTime: number | null = null
   // Nothing is drawn until the model can be shown complete.
   private visible = false
@@ -348,6 +351,7 @@ export class VirtualScene {
     this.scene.add(model)
     model.updateMatrixWorld(true)
     this.model = model
+    this.caseBody = model.getObjectByName("appleII_body_6") ?? null
 
     const screenMesh = findMesh(model.getObjectByName(SCREEN_NODE))
     if (!screenMesh) throw new Error("The 3D model has no monitor screen")
@@ -661,7 +665,7 @@ if (scanlineStrength > 0.0) {
     this.camera.updateProjectionMatrix()
   }
 
-  private pick(clientX: number, clientY: number): VirtualFocusTarget | null {
+  private pick(clientX: number, clientY: number): VirtualSelectTarget | null {
     if (!this.model) return null
     const rect = this.options.canvas.getBoundingClientRect()
     if (rect.width === 0 || rect.height === 0) return null
@@ -670,6 +674,9 @@ if (scanlineStrength > 0.0) {
     // The nearest visible surface decides, so a drive behind the monitor or
     // the computer cannot be picked through them.
     const hit = this.raycaster.intersectObject(this.model, true).find(intersection => intersection.object.visible)
+    if (hit && this.caseBody && isCaseLogoPoint(this.caseBody.worldToLocal(hit.point.clone()))) {
+      return "settings"
+    }
     for (let object = hit?.object ?? null; object; object = object.parent) {
       for (const [target, node] of this.selectable) {
         if (node === object) return target
@@ -678,13 +685,13 @@ if (scanlineStrength > 0.0) {
     return null
   }
 
-  private setHovered(target: VirtualFocusTarget | null) {
+  private setHovered(target: VirtualSelectTarget | null) {
     if (target === this.hovered) return
-    if (this.hovered) {
+    if (this.hovered && this.hovered !== "settings") {
       for (const material of this.hoverMaterials.get(this.hovered) ?? []) material.emissive.copy(NO_EMISSIVE)
     }
     this.hovered = target
-    if (target) {
+    if (target && target !== "settings") {
       for (const material of this.hoverMaterials.get(target) ?? []) material.emissive.copy(HOVER_EMISSIVE)
     }
     this.updateCursor()
@@ -726,7 +733,7 @@ if (scanlineStrength > 0.0) {
     if (!tap) return
     // Open on click, not pointerup: a touch's compatibility click would
     // otherwise land on the newly opened popup's dismissal overlay.
-    if (tap.target) this.focusOn(tap.target)
+    if (tap.target && tap.target !== "settings") this.focusOn(tap.target)
     this.options.onSelect(tap.target, tap.clientX, tap.clientY)
   }
 
@@ -734,7 +741,7 @@ if (scanlineStrength > 0.0) {
     event.preventDefault()
     this.pendingTap = null
     const target = this.pick(event.clientX, event.clientY)
-    if (target && target !== "monitor") {
+    if (target === "drive1" || target === "drive2") {
       this.options.onSelect(target, event.clientX, event.clientY)
     }
   }

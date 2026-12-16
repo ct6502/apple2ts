@@ -2,6 +2,11 @@
 // rules without touching WebGL, so they can be unit tested under jsdom.
 
 export type VirtualFocusTarget = "monitor" | "drive1" | "drive2"
+export type VirtualSelectTarget = VirtualFocusTarget | "settings"
+
+// Bounds of the inset case badge in appleII_body_6 coordinates.
+export const isCaseLogoPoint = ({ x, y, z }: { x: number, y: number, z: number }) =>
+  x >= -0.421 && x <= 0.376 && y >= 0.091 && y <= 0.146 && z >= 0.613 && z <= 0.855
 
 // The two Disk II drives in the model are stacked: the lower one carries the
 // "DRIVE 1" sticker and the upper one "DRIVE 2". They are the slot 6 drives,
