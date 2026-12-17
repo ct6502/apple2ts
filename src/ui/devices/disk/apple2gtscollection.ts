@@ -215,13 +215,13 @@ export const apple2gtsCollection: DiskCollectionItem[] = [
     title: "Wolfenstein 3D IIgs (2026)",
     lastUpdated: new Date(0),
     diskUrl: {
-      s7d1: "https://github.com/Webifi/iigs-wolfenstein3d/releases/latest/download/wolf-hd.hdv",
+      s7d1: "https://github.com/Webifi/iigs-wolfenstein3d/releases/download/v0.2.0/wolf-hd.hdv",
     },
     imageUrl: "disks/wolf3d.png",
     detailsUrl: "https://github.com/Webifi/iigs-wolfenstein3d",
     // 2.4 MB SmartPort HDV of the 2026 IIgs port, booted directly from S7,D1.
-    // The port needs the accelerated clock. The release must not be a GitHub
-    // prerelease, or "releases/latest/download" resolves to 404.
+    // The port needs the accelerated clock. Pin the tag: v0.2.0 is a GitHub
+    // prerelease, so "releases/latest/download" currently resolves to 404.
     params: "speed=14.3mhz",
     fileSize: 2527232,
   },
