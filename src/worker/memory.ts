@@ -332,9 +332,9 @@ export const memGet24 = (address: number): number => {
     const offset = address & 0xFFFF
     if (adbLogEnabled) maybeProbe(address, bank, offset)
 
-    // $C035 bit 6 set: banks $00/$01 are pure fast RAM across $C000-$CFFF.
+    // $C035 bit 6 set: banks $00/$01 are pure fast RAM across $C000-$FFFF.
     // Bank $00 picks main or aux by ALTZP; bank $01 is always the aux bank.
-    if ((bank === 0x00 || bank === 0x01) && offset >= 0xC000 && offset < 0xD000 &&
+    if ((bank === 0x00 || bank === 0x01) && offset >= 0xC000 &&
         !isIigsIolcShadowed()) {
         const aux = bank === 0x01 || (auxCardEnabled && SWITCHES.ALTZP.isSet)
         return memory[(aux ? RamWorksMemoryStart : 0) + offset]
@@ -559,8 +559,8 @@ export const memSet24 = (address: number, data: number) => {
         noteAdbLog("uprobe", address, data)
     }
 
-    // See memGet24: inhibited IOLC shadowing exposes fast RAM at $C000-$CFFF.
-    if ((bank === 0x00 || bank === 0x01) && offset >= 0xC000 && offset < 0xD000 &&
+    // See memGet24: inhibited IOLC shadowing exposes fast RAM at $C000-$FFFF.
+    if ((bank === 0x00 || bank === 0x01) && offset >= 0xC000 &&
         !isIigsIolcShadowed()) {
         const aux = bank === 0x01 || (auxCardEnabled && SWITCHES.ALTZP.isSet)
         memory[(aux ? RamWorksMemoryStart : 0) + offset] = data
