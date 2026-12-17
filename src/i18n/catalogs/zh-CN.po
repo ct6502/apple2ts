@@ -3244,3 +3244,123 @@ msgstr "添加另一个磁盘"
 msgctxt "linkBuilder.diskPlaceholder"
 msgid "Disk {num} filename (e.g. sideB.woz|Scenario Disk)"
 msgstr "磁盘 {num} 文件名 (例如 sideB.woz|剧情磁盘)"
+
+msgctxt "disk.Apple2Mirror"
+msgid "Apple II Mirror"
+msgstr ""
+
+msgctxt "disk.loadDiskFromApple2Mirror"
+msgid "Load Disk from Apple II Mirror"
+msgstr ""
+
+msgctxt "apple2Mirror.searchPlaceholder"
+msgid "Search Apple II Mirror (title, disk)..."
+msgstr ""
+
+msgctxt "apple2Mirror.all"
+msgid "All"
+msgstr ""
+
+msgctxt "apple2Mirror.loadingIndex"
+msgid "Loading the Apple II Mirror index..."
+msgstr ""
+
+msgctxt "apple2Mirror.indexFailed"
+msgid "Unable to load the Apple II Mirror index."
+msgstr ""
+
+msgctxt "apple2Mirror.loadFailed"
+msgid "Unable to load this disk."
+msgstr ""
+
+msgctxt "apple2Mirror.noResults"
+msgid "No matching titles found."
+msgstr ""
+
+msgctxt "apple2Mirror.page"
+msgid "Page"
+msgstr ""
+
+msgctxt "apple2Mirror.refresh"
+msgid "Refresh"
+msgstr ""
+
+msgctxt "apple2Mirror.load"
+msgid "Load"
+msgstr ""
+
+msgctxt "apple2Mirror.categories.collections"
+msgid "Collections"
+msgstr ""
+
+msgctxt "apple2Mirror.categories.library"
+msgid "Library"
+msgstr ""
+
+msgctxt "apple2Mirror.categories.iigs"
+msgid "Apple IIgs"
+msgstr ""
+
+msgctxt "apple2Mirror.categories.demoscene"
+msgid "Demoscene"
+msgstr ""
+
+msgctxt "apple2Mirror.categories.modern"
+msgid "Modern"
+msgstr ""
+
+msgctxt "apple2Mirror.categories.historic"
+msgid "Historic"
+msgstr ""
+
+msgctxt "apple2Mirror.categories.asimov"
+msgid "Asimov"
+msgstr ""
+
+msgctxt "apple2Mirror.categories.sites"
+msgid "Sites"
+msgstr ""
+
+msgctxt "apple2Mirror.categories.tools"
+msgid "Tools"
+msgstr ""
+
+msgctxt "apple2Mirror.categories.docs"
+msgid "Documents"
+msgstr ""
+
+msgctxt "apple2Mirror.categories.releases"
+msgid "Releases"
+msgstr ""
+
+msgctxt "apple2Mirror.retry"
+msgid "Retry"
+msgstr ""
+
+msgctxt "apple2Mirror.sortTitleAsc"
+msgid "Title A to Z"
+msgstr ""
+
+msgctxt "apple2Mirror.sortTitleDesc"
+msgid "Title Z to A"
+msgstr ""
+
+msgctxt "apple2Mirror.sortOldNew"
+msgid "Oldest to newest"
+msgstr ""
+
+msgctxt "apple2Mirror.sortNewOld"
+msgid "Newest to oldest"
+msgstr ""
+
+msgctxt "apple2Mirror.featured"
+msgid "Featured"
+msgstr ""
+
+msgctxt "apple2Mirror.browseAll"
+msgid "Browse all titles"
+msgstr ""
+
+msgctxt "apple2Mirror.loadingCollection"
+msgid "Loading the collection..."
+msgstr ""

@@ -24,6 +24,7 @@ import { DiskBookmarks } from "./diskbookmarks"
 import { newReleases } from "./newreleases"
 import { isApple2gtsCollectionDisk } from "./apple2gtscollection"
 import { createRetroDemoZooControl } from "./demozoo_retro"
+import { createRetroApple2MirrorControl } from "./apple2mirror_retro"
 import { createRetroInternetArchiveControl } from "./internetarchive_retro"
 import {
   DISK_DRIVE_LABELS,
@@ -459,6 +460,7 @@ const diskLoadItems = (driveIndex: number): RetroControlMetadata[] => [
     dynamicChildren: () => [
       createRetroInternetArchiveControl(driveIndex),
       createRetroDemoZooControl(driveIndex),
+      createRetroApple2MirrorControl(driveIndex),
       createRetroOneDriveControl(driveIndex),
       createRetroGoogleDriveControl(driveIndex),
     ],

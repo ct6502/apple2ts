@@ -191,6 +191,20 @@ describe("handleInputParams slot configuration", () => {
     }
   })
 
+  test("accepts short machine aliases from title links", () => {
+    const passSetMachineName = jest.spyOn(main2worker, "passSetMachineName")
+    try {
+      handleInputParams("machine=gs")
+      expect(passSetMachineName).toHaveBeenCalledWith("APPLE2GS")
+      handleInputParams("machine=iigs")
+      expect(passSetMachineName).toHaveBeenLastCalledWith("APPLE2GS")
+      handleInputParams("machine=iie")
+      expect(passSetMachineName).toHaveBeenLastCalledWith("APPLE2EE")
+    } finally {
+      passSetMachineName.mockRestore()
+    }
+  })
+
   test("defaults a GS title link to ROM 03 and lets ?rom= override it", () => {
     const passSetIigsRomVersion = jest.spyOn(main2worker, "passSetIigsRomVersion")
     try {
@@ -644,3 +658,4 @@ describe("handleFragment boot deferral with a fragment disk", () => {
     expect(passSetRunModeSpy).toHaveBeenCalledWith(RUN_MODE.NEED_BOOT)
   })
 })
+

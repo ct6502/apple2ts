@@ -33,6 +33,8 @@ import { svgDemoZooLogo } from "../../img/icon_demozoo"
 import { passSetDriveProps, handleGetSlotConfig, handleGetMachineName, handleGetRunMode } from "../../main2worker"
 import InternetArchivePopup from "./internetarchivedialog"
 import DemoZooDialog from "./demozoodialog"
+import Apple2MirrorDialog from "./apple2mirrordialog"
+import { svgApple2MirrorLogo } from "../../img/icon_apple2mirror"
 
 export const demoZooEnabled = true
 import { DiskBookmarks } from "./diskbookmarks"
@@ -218,6 +220,7 @@ const DiskDrive = (props: DiskDriveProps) => {
 
   const [internetDialogDialogOpen, setInternetDialogDialogOpen] = useState<boolean>(false)
   const [demoZooDialogOpen, setDemoZooDialogOpen] = useState<boolean>(false)
+  const [apple2MirrorDialogOpen, setApple2MirrorDialogOpen] = useState<boolean>(false)
   const [popupLocation, setPopupLocation] = useState<[number, number]>()
   const [swapperPopupLocation, setSwapperPopupLocation] = useState<[number, number]>()
   const [, setStandbyRefresh] = useState(0)
@@ -457,6 +460,14 @@ const DiskDrive = (props: DiskDriveProps) => {
       onClick: () => {
         setPopupLocation(undefined)
         setDemoZooDialogOpen(true)
+      }
+    },
+    {
+      label: t("disk.Apple2Mirror"),
+      svg: svgApple2MirrorLogo,
+      onClick: () => {
+        setPopupLocation(undefined)
+        setApple2MirrorDialogOpen(true)
       }
     },
     {
@@ -840,6 +851,13 @@ const DiskDrive = (props: DiskDriveProps) => {
         onClose={() => { setDemoZooDialogOpen(false) }}
         onLoadSuccess={triggerStandbyUpdate}>
       </DemoZooDialog>
+
+      <Apple2MirrorDialog
+        driveIndex={dprops.index}
+        open={apple2MirrorDialogOpen}
+        onClose={() => { setApple2MirrorDialogOpen(false) }}
+        onLoadSuccess={triggerStandbyUpdate}>
+      </Apple2MirrorDialog>
     </span>
   )
 }
