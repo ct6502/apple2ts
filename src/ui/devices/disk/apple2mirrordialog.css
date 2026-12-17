@@ -114,11 +114,17 @@
   line-height: 1.1;
 }
 
-.a2m-sort-btn:hover {
+.a2m-sort-btn:hover:not(.a2m-sort-btn-selected) {
   background: #f7f7f7;
 }
 
-.a2m-sort-btn-selected {
+.a2m-sort-btn:focus-visible {
+  outline: 2px solid #1f6f8b;
+  outline-offset: 1px;
+}
+
+.a2m-sort-btn-selected,
+.a2m-sort-btn-selected:hover {
   background: #1f6f8b;
   border-color: #14505f;
   color: #ffffff;
