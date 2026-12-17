@@ -48,6 +48,16 @@ export interface Apple2MirrorDisk {
   url: string
 }
 
+export interface Apple2MirrorArchiveEntry {
+  name: string
+  size: number
+}
+
+export interface Apple2MirrorArchive {
+  url: string
+  entries: Apple2MirrorArchiveEntry[]
+}
+
 export interface Apple2MirrorTitle {
   id: string
   title: string
@@ -59,6 +69,8 @@ export interface Apple2MirrorTitle {
   totalSize: number
   /** Newest disk mtime in the title directory, in epoch milliseconds (0 if unknown). */
   updated: number
+  /** Set when the title is a multi-disk archive (e.g. the What is the Apple IIGS? zip). */
+  archive?: Apple2MirrorArchive
 }
 
 export interface Apple2MirrorCatalog {
@@ -334,6 +346,74 @@ export const APPLE2MIRROR_FEATURED: Apple2MirrorFeatured[] = [
 const COLLECTION_DIR_MIN_DEPTH = 3
 const COLLECTION_DIR_MAX_DEPTH = 8
 
+/**
+ * Read a remote zip's central directory through small range requests and list
+ * the disk images it contains. Used by the featured collections so an archive
+ * such as the What is the Apple IIGS? download shows its individual volumes on
+ * the detail page instead of one opaque zip.
+ */
+export const listApple2MirrorArchiveEntries = async (
+  url: string,
+): Promise<Apple2MirrorArchiveEntry[]> => {
+  const readRange = async (start: number, end: number): Promise<Uint8Array> => {
+    const response = await fetch(url, {
+      headers: { Range: `bytes=${start}-${end}` },
+      cache: "no-store",
+    })
+    if (!response.ok && response.status !== 206) throw new Error(`Archive range request failed: ${response.status}`)
+    return new Uint8Array(await response.arrayBuffer())
+  }
+
+  try {
+    const head = await fetch(url, { method: "HEAD", cache: "no-store" })
+    if (!head.ok) return []
+    const totalSize = Number(head.headers.get("Content-Length"))
+    if (!Number.isFinite(totalSize) || totalSize <= 0) return []
+
+    const tailLength = Math.min(totalSize, 128 * 1024)
+    const tail = await readRange(totalSize - tailLength, totalSize - 1)
+    let eocd = -1
+    for (let i = tail.length - 22; i >= 0; i--) {
+      if (tail[i] === 0x50 && tail[i + 1] === 0x4b && tail[i + 2] === 0x05 && tail[i + 3] === 0x06) {
+        eocd = i
+        break
+      }
+    }
+    if (eocd < 0) return []
+    const entryCount = tail[eocd + 10] | (tail[eocd + 11] << 8)
+    const centralSize = tail[eocd + 12] | (tail[eocd + 13] << 8) | (tail[eocd + 14] << 16) | (tail[eocd + 15] << 24)
+    const centralOffset = tail[eocd + 16] | (tail[eocd + 17] << 8) | (tail[eocd + 18] << 16) | (tail[eocd + 19] << 24)
+    if (entryCount === 0xffff || centralSize === 0xffffffff || centralOffset === 0xffffffff) return []
+
+    const centralStart = totalSize - tail.length
+    const central = centralOffset >= centralStart && centralOffset + centralSize <= totalSize
+      ? tail.subarray(centralOffset - centralStart, centralOffset - centralStart + centralSize)
+      : await readRange(centralOffset, centralOffset + centralSize - 1)
+
+    const decoder = new TextDecoder()
+    const entries: Apple2MirrorArchiveEntry[] = []
+    let pointer = 0
+    while (pointer + 46 <= central.length) {
+      if (central[pointer] !== 0x50 || central[pointer + 1] !== 0x4b ||
+        central[pointer + 2] !== 0x01 || central[pointer + 3] !== 0x02) break
+      const nameLength = central[pointer + 28] | (central[pointer + 29] << 8)
+      const extraLength = central[pointer + 30] | (central[pointer + 31] << 8)
+      const commentLength = central[pointer + 32] | (central[pointer + 33] << 8)
+      const size = central[pointer + 20] | (central[pointer + 21] << 8) |
+        (central[pointer + 22] << 16) | (central[pointer + 23] << 24)
+      const name = decoder.decode(central.subarray(pointer + 46, pointer + 46 + nameLength))
+      pointer += 46 + nameLength + extraLength + commentLength
+      if (!name || name.endsWith("/")) continue
+      const extension = extensionOf(name)
+      if (!DISK_EXTENSIONS.includes(extension)) continue
+      entries.push({ name, size })
+    }
+    return entries.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }))
+  } catch {
+    return []
+  }
+}
+
 const decodeMirrorPath = (href: string): string => {
   try {
     return decodeURIComponent(href)
@@ -436,6 +516,41 @@ export const loadApple2MirrorFeaturedTitles = async (
     const id = `featured:${file.path}`
     if (collected.has(id)) continue
     const segments = dir.split("/")
+    const fileUrl = apple2MirrorFileUrl(file.path)
+
+    // A zip can be a real multi-volume release (the What is the Apple IIGS?
+    // download holds a boot .po plus six .hdv volumes). Expose its disks so the
+    // detail page can offer per-disk and whole-set loading.
+    if (extension === "zip") {
+      const archiveEntries = await listApple2MirrorArchiveEntries(fileUrl)
+      if (archiveEntries.length > 1) {
+        collected.set(id, {
+          id,
+          title: prettifyApple2MirrorTitle(name),
+          category: segments[0] || "",
+          group: segments[1] || "",
+          path: dir,
+          disks: archiveEntries.map(entry => ({
+            name: entry.name.split("/").pop() || entry.name,
+            path: `${dir}/${entry.name}`,
+            size: entry.size,
+            url: fileUrl,
+          })),
+          screenshotUrl: featured.imageUrl,
+          totalSize: archiveEntries.reduce((sum, entry) => sum + entry.size, 0),
+          updated: 0,
+          archive: {
+            url: fileUrl,
+            entries: archiveEntries.map(entry => ({
+              name: entry.name.split("/").pop() || entry.name,
+              size: entry.size,
+            })),
+          },
+        })
+        continue
+      }
+    }
+
     collected.set(id, {
       id,
       title: prettifyApple2MirrorTitle(name),
@@ -446,7 +561,7 @@ export const loadApple2MirrorFeaturedTitles = async (
         name: file.path.slice(slash + 1),
         path: file.path,
         size: 0,
-        url: apple2MirrorFileUrl(file.path),
+        url: fileUrl,
       }],
       screenshotUrl: featured.imageUrl,
       totalSize: 0,

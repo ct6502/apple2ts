@@ -1,11 +1,19 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import "./apple2mirrordialog.css"
 import { svgApple2MirrorLogo } from "../../img/icon_apple2mirror"
 import { useTranslation } from "../../../i18n/useTranslation"
-import { handleSetDiskFromURL, handleSetDiskSwapperFromURLs, resetAllDiskDrives } from "./driveprops"
+import {
+  handleSetDiskFromURL,
+  handleSetDiskOrFileFromBuffer,
+  handleSetDiskSwapperFromURLs,
+  resetAllDiskDrives,
+  setStandbyDisks,
+  type StandbyDisk,
+} from "./driveprops"
 import { showGlobalProgressModal } from "../../ui_utilities"
 import { handleGetMachineName, passSetRunMode } from "../../main2worker"
-import { RUN_MODE, canDriveTakeImage, getDefaultDiskDriveIndex, machineHasThreeInchBay } from "../../../common/utility"
+import { RUN_MODE, canDriveTakeImage, getCleanDiskFilename, getDefaultDiskDriveIndex, machineHasThreeInchBay } from "../../../common/utility"
+import { DEFAULT_DISK_EXTENSIONS, decompressAllDiskFiles, type DecompressedFile } from "../../../common/zip_utils"
 import {
   APPLE2MIRROR_BASE_URL,
   APPLE2MIRROR_DIALOG_STATE_KEY,
@@ -139,6 +147,7 @@ const Apple2MirrorDialog = (props: Apple2MirrorDialogProps) => {
   const [collectionTitle, setCollectionTitle] = useState("")
   const [collectionLoading, setCollectionLoading] = useState(false)
   const [collectionError, setCollectionError] = useState("")
+  const archiveCacheRef = useRef<Map<string, DecompressedFile[]>>(new Map())
 
   const onClose = props.onClose
   const closeDialog = useCallback(() => {
@@ -251,7 +260,162 @@ const Apple2MirrorDialog = (props: Apple2MirrorDialogProps) => {
     }
   }
 
+  const resolvePrimaryDriveIndex = (filename: string, size: number): number => {
+    const hasThreeInchBay = machineHasThreeInchBay(handleGetMachineName())
+    return props.driveIndex >= 0 && canDriveTakeImage(props.driveIndex, filename, size, hasThreeInchBay)
+      ? props.driveIndex
+      : getDefaultDiskDriveIndex(filename, size, hasThreeInchBay)
+  }
+
+  const archiveFilesFor = async (title: Apple2MirrorTitle): Promise<DecompressedFile[] | null> => {
+    const archive = title.archive
+    if (!archive) return null
+    const cached = archiveCacheRef.current.get(archive.url)
+    if (cached) return cached
+    const response = await fetch(archive.url, { cache: "no-store" })
+    if (!response.ok) throw new Error(`Archive request failed: ${response.status}`)
+    const buffer = await response.arrayBuffer()
+    const filename = archive.url.split("/").pop() || "archive.zip"
+    const files = await decompressAllDiskFiles(buffer, filename, DEFAULT_DISK_EXTENSIONS)
+    if (!files || files.length === 0) return null
+    archiveCacheRef.current.set(archive.url, files)
+    return files
+  }
+
+  const toStandbyDisk = (file: DecompressedFile): StandbyDisk => ({
+    filename: getCleanDiskFilename(file.filename),
+    diskData: file.data,
+    diskHasChanges: false,
+    isWriteProtected: false,
+    writableFileHandle: null,
+    cloudData: null,
+    lastAppleWriteTime: -1,
+    lastLocalFileWriteTime: -1,
+  })
+
+  const loadArchiveDisk = async (title: Apple2MirrorTitle, disk: Apple2MirrorDisk) => {
+    setLoadingDisk(true)
+    showGlobalProgressModal(true, t("disk.downloadingDisk"))
+    try {
+      const files = await archiveFilesFor(title)
+      const match = files?.find(file => file.filename.split("/").pop() === disk.name) || files?.[0]
+      if (!match) {
+        setError(t("apple2Mirror.loadFailed"))
+        return
+      }
+      const primaryIndex = resolvePrimaryDriveIndex(match.filename, match.buffer.byteLength)
+      handleSetDiskOrFileFromBuffer(
+        primaryIndex,
+        match.buffer,
+        match.filename,
+        null,
+        null,
+        undefined,
+        true, // preserveDriveIndex
+        false,
+        true, // noReset
+        true, // noBoot
+      )
+      passSetRunMode(RUN_MODE.NEED_BOOT)
+      setDetail(null)
+      closeDialog()
+      props.onLoadSuccess?.()
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t("apple2Mirror.loadFailed"))
+    } finally {
+      setLoadingDisk(false)
+      showGlobalProgressModal(false)
+    }
+  }
+
+  const loadArchiveSet = async (title: Apple2MirrorTitle) => {
+    setLoadingDisk(true)
+    showGlobalProgressModal(true, t("disk.downloadingDisk"))
+    try {
+      const files = await archiveFilesFor(title)
+      if (!files || files.length === 0) {
+        setError(t("apple2Mirror.loadFailed"))
+        return
+      }
+      const primaryIndex = resolvePrimaryDriveIndex(files[0].filename, files[0].buffer.byteLength)
+      handleSetDiskOrFileFromBuffer(
+        primaryIndex,
+        files[0].buffer,
+        files[0].filename,
+        null,
+        null,
+        undefined,
+        true,
+        false,
+        true,
+        true,
+      )
+      setStandbyDisks(primaryIndex, files.map(toStandbyDisk), 0)
+      passSetRunMode(RUN_MODE.NEED_BOOT)
+      setDetail(null)
+      closeDialog()
+      props.onLoadSuccess?.()
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t("apple2Mirror.loadFailed"))
+    } finally {
+      setLoadingDisk(false)
+      showGlobalProgressModal(false)
+    }
+  }
+
+  const loadArchiveToBothDrives = async (title: Apple2MirrorTitle) => {
+    setLoadingDisk(true)
+    showGlobalProgressModal(true, t("disk.downloadingDisk"))
+    try {
+      const files = await archiveFilesFor(title)
+      if (!files || files.length < 2) {
+        setError(t("apple2Mirror.loadFailed"))
+        return
+      }
+      const primaryIndex = resolvePrimaryDriveIndex(files[0].filename, files[0].buffer.byteLength)
+      const partnerIndex = getDrivePairPartner(primaryIndex)
+      handleSetDiskOrFileFromBuffer(
+        primaryIndex,
+        files[0].buffer,
+        files[0].filename,
+        null,
+        null,
+        undefined,
+        true,
+        false,
+        true,
+        true,
+      )
+      handleSetDiskOrFileFromBuffer(
+        partnerIndex,
+        files[1].buffer,
+        files[1].filename,
+        null,
+        null,
+        undefined,
+        true,
+        false,
+        true,
+        true,
+      )
+      setStandbyDisks(partnerIndex, files.slice(1).map(toStandbyDisk), 0)
+      passSetRunMode(RUN_MODE.NEED_BOOT)
+      setDetail(null)
+      closeDialog()
+      props.onLoadSuccess?.()
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t("apple2Mirror.loadFailed"))
+    } finally {
+      setLoadingDisk(false)
+      showGlobalProgressModal(false)
+    }
+  }
+
   const loadDisk = async (disk: Apple2MirrorDisk, title?: Apple2MirrorTitle) => {
+    if (title?.archive) {
+      await loadArchiveDisk(title, disk)
+      return
+    }
     setLoadingDisk(true)
     showGlobalProgressModal(true, t("disk.downloadingDisk"))
     try {
@@ -285,6 +449,10 @@ const Apple2MirrorDialog = (props: Apple2MirrorDialogProps) => {
   // IIGS? launcher, ...).
   const loadDiskToBothDrives = async (title: Apple2MirrorTitle) => {
     if (title.disks.length < 2) return
+    if (title.archive) {
+      await loadArchiveToBothDrives(title)
+      return
+    }
     setLoadingDisk(true)
     showGlobalProgressModal(true, t("disk.downloadingDisk"))
     try {
@@ -675,7 +843,7 @@ const Apple2MirrorDialog = (props: Apple2MirrorDialogProps) => {
                   <button
                     className="a2m-load-btn"
                     disabled={loadingDisk}
-                    onClick={() => void loadDisk(detail.disks[0], detail)}>
+                    onClick={() => void (detail.archive ? loadArchiveSet(detail) : loadDisk(detail.disks[0], detail))}>
                     {t("apple2Mirror.loadDiskSet", { count: String(detail.disks.length) })}
                   </button>
                 )}
