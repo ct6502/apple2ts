@@ -210,6 +210,35 @@ export const apple2gtsCollection: DiskCollectionItem[] = [
     params: "speed=14.3mhz",
     fileSize: 33553920,
   },
+  {
+    type: "apple2gts",
+    title: "Wolfenstein 3D IIgs (2026)",
+    lastUpdated: new Date(0),
+    diskUrl: {
+      s7d1: "https://github.com/Webifi/iigs-wolfenstein3d/releases/latest/download/wolf-hd.hdv",
+    },
+    imageUrl: "disks/wolf3d.png",
+    detailsUrl: "https://github.com/Webifi/iigs-wolfenstein3d",
+    // 2.4 MB SmartPort HDV of the 2026 IIgs port, booted directly from S7,D1.
+    // The port needs the accelerated clock. The release must not be a GitHub
+    // prerelease, or "releases/latest/download" resolves to 404.
+    params: "speed=14.3mhz",
+    fileSize: 2527232,
+  },
+  {
+    type: "apple2gts",
+    title: "DOOM IIgs (2026)",
+    lastUpdated: new Date(0),
+    diskUrl: {
+      s7d1: "https://github.com/Webifi/iigs-doom/releases/latest/download/doom-hd.hdv",
+    },
+    imageUrl: "disks/doom.png",
+    detailsUrl: "https://github.com/Webifi/iigs-doom",
+    // 2.5 MB SmartPort HDV of the 2026 IIgs port (v1.5), booted directly from
+    // S7,D1. The port needs the accelerated clock.
+    params: "speed=14.3mhz",
+    fileSize: 2658304,
+  },
 ]
 
 export const isApple2gtsCollectionDisk = (disk: DiskCollectionItem): boolean =>
