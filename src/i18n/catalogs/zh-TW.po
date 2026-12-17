@@ -1045,6 +1045,10 @@ msgctxt "disk.DemoZoo"
 msgid "DemoZoo"
 msgstr "DemoZoo"
 
+msgctxt "disk.Apple2Mirror"
+msgid "Apple II Mirror"
+msgstr "Apple II Mirror"
+
 msgctxt "disk.OneDrive"
 msgid "OneDrive"
 msgstr "OneDrive"
@@ -1062,6 +1066,10 @@ msgstr "從 Internet Archive 載入磁碟"
 msgctxt "disk.loadDiskFromDemoZoo"
 msgid "Load Disk from DemoZoo"
 msgstr "從 DemoZoo 載入磁碟"
+
+msgctxt "disk.loadDiskFromApple2Mirror"
+msgid "Load Disk from Apple II Mirror"
+msgstr "從 Apple II Mirror 載入磁碟"
 
 #, fuzzy
 msgctxt "disk.loadDiskFromOneDrive"
@@ -2771,6 +2779,126 @@ msgstr "快照於 {{date}}"
 msgctxt "demoZoo.snapshotCreated"
 msgid "DemoZoo snapshot created: {{date}}"
 msgstr "DemoZoo 快照已建立：{{date}}"
+
+msgctxt "apple2Mirror.searchPlaceholder"
+msgid "Search Apple II Mirror (title, disk)..."
+msgstr "搜尋 Apple II Mirror（標題、磁碟）..."
+
+msgctxt "apple2Mirror.all"
+msgid "All"
+msgstr "全部"
+
+msgctxt "apple2Mirror.featured"
+msgid "Featured"
+msgstr "精選"
+
+msgctxt "apple2Mirror.browseAll"
+msgid "Browse all titles"
+msgstr "瀏覽所有標題"
+
+msgctxt "apple2Mirror.loadingIndex"
+msgid "Loading the Apple II Mirror index..."
+msgstr "正在載入 Apple II Mirror 索引..."
+
+msgctxt "apple2Mirror.loadingCollection"
+msgid "Loading the collection..."
+msgstr "正在載入精選合集..."
+
+msgctxt "apple2Mirror.indexFailed"
+msgid "Unable to load the Apple II Mirror index."
+msgstr "無法載入 Apple II Mirror 索引。"
+
+msgctxt "apple2Mirror.loadFailed"
+msgid "Unable to load this disk."
+msgstr "無法載入這張磁碟。"
+
+msgctxt "apple2Mirror.noResults"
+msgid "No matching titles found."
+msgstr "找不到符合的標題。"
+
+msgctxt "apple2Mirror.page"
+msgid "Page"
+msgstr "頁"
+
+msgctxt "apple2Mirror.refresh"
+msgid "Refresh"
+msgstr "重新整理"
+
+msgctxt "apple2Mirror.retry"
+msgid "Retry"
+msgstr "重試"
+
+msgctxt "apple2Mirror.load"
+msgid "Load"
+msgstr "載入"
+
+msgctxt "apple2Mirror.loadDiskSet"
+msgid "Load {{count}}-Disk Set"
+msgstr "載入 {{count}} 片磁碟組"
+
+msgctxt "apple2Mirror.loadMultiDrive"
+msgid "Load to Multiple Drives"
+msgstr "載入至多磁碟機"
+
+msgctxt "apple2Mirror.sortTitleAsc"
+msgid "Title A to Z"
+msgstr "標題 A→Z"
+
+msgctxt "apple2Mirror.sortTitleDesc"
+msgid "Title Z to A"
+msgstr "標題 Z→A"
+
+msgctxt "apple2Mirror.sortOldNew"
+msgid "Oldest to newest"
+msgstr "由舊到新"
+
+msgctxt "apple2Mirror.sortNewOld"
+msgid "Newest to oldest"
+msgstr "由新到舊"
+
+msgctxt "apple2Mirror.categories.collections"
+msgid "Collections"
+msgstr "合集"
+
+msgctxt "apple2Mirror.categories.library"
+msgid "Library"
+msgstr "軟體庫"
+
+msgctxt "apple2Mirror.categories.iigs"
+msgid "Apple IIgs"
+msgstr "Apple IIgs"
+
+msgctxt "apple2Mirror.categories.demoscene"
+msgid "Demoscene"
+msgstr "Demoscene"
+
+msgctxt "apple2Mirror.categories.modern"
+msgid "Modern"
+msgstr "現代"
+
+msgctxt "apple2Mirror.categories.historic"
+msgid "Historic"
+msgstr "歷史"
+
+msgctxt "apple2Mirror.categories.asimov"
+msgid "Asimov"
+msgstr "Asimov"
+
+msgctxt "apple2Mirror.categories.sites"
+msgid "Sites"
+msgstr "網站"
+
+msgctxt "apple2Mirror.categories.tools"
+msgid "Tools"
+msgstr "工具"
+
+msgctxt "apple2Mirror.categories.docs"
+msgid "Documents"
+msgstr "文件"
+
+msgctxt "apple2Mirror.categories.releases"
+msgid "Releases"
+msgstr "發行版"
 
 msgctxt "agent.customModel"
 msgid "Custom Model..."
