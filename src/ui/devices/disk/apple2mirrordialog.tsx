@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import "./apple2mirrordialog.css"
 import { svgApple2MirrorLogo } from "../../img/icon_apple2mirror"
 import { useTranslation } from "../../../i18n/useTranslation"
-import { handleSetDiskFromURL } from "./driveprops"
+import { handleSetDiskFromURL, handleSetDiskSwapperFromURLs } from "./driveprops"
 import { showGlobalProgressModal } from "../../ui_utilities"
 import {
   APPLE2MIRROR_BASE_URL,
@@ -24,6 +24,11 @@ import {
 } from "./apple2mirror"
 
 const PAGE_SIZE = 48
+// Multi-disk titles normally mean a two-sided game or a small install set, which
+// belongs in the multi-disk changer. Some mirror titles are whole collections
+// (one has 500+ disks); those must load only the disk that was clicked instead
+// of downloading the entire set.
+const MAX_SWAPPER_DISKS = 12
 
 interface Apple2MirrorDialogProps {
   driveIndex: number
@@ -230,11 +235,20 @@ const Apple2MirrorDialog = (props: Apple2MirrorDialogProps) => {
     }
   }
 
-  const loadDisk = async (disk: Apple2MirrorDisk) => {
+  const loadDisk = async (disk: Apple2MirrorDisk, title?: Apple2MirrorTitle) => {
     setLoadingDisk(true)
     showGlobalProgressModal(true, t("disk.downloadingDisk"))
     try {
-      const loaded = await handleSetDiskFromURL(disk.url, undefined, props.driveIndex)
+      // A multi-disk title loads as a swapper set: the clicked disk becomes the
+      // active disk and the remaining disks wait in the multi-disk changer.
+      const loadAsSwapper = title && title.disks.length > 1 && title.disks.length <= MAX_SWAPPER_DISKS
+      const loaded = loadAsSwapper
+        ? await handleSetDiskSwapperFromURLs(
+          [disk.url, ...title.disks.filter(other => other.url !== disk.url).map(other => other.url)],
+          undefined,
+          props.driveIndex,
+        )
+        : await handleSetDiskFromURL(disk.url, undefined, props.driveIndex)
       if (!loaded) {
         setError(t("apple2Mirror.loadFailed"))
         return
@@ -559,7 +573,7 @@ const Apple2MirrorDialog = (props: Apple2MirrorDialogProps) => {
                       <div className="a2m-disk-name" title={disk.name}>{disk.name}</div>
                       <div className="a2m-disk-size">{formatBytes(disk.size)}</div>
                     </div>
-                    <button className="a2m-load-btn" disabled={loadingDisk} onClick={() => void loadDisk(disk)}>
+                    <button className="a2m-load-btn" disabled={loadingDisk} onClick={() => void loadDisk(disk, detail)}>
                       {t("apple2Mirror.load")}
                     </button>
                   </div>
