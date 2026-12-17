@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import "./apple2mirrordialog.css"
 import { svgApple2MirrorLogo } from "../../img/icon_apple2mirror"
 import { useTranslation } from "../../../i18n/useTranslation"
-import { handleSetDiskFromURL, handleSetDiskSwapperFromURLs } from "./driveprops"
+import { handleSetDiskFromURL, handleSetDiskSwapperFromURLs, resetAllDiskDrives } from "./driveprops"
 import { showGlobalProgressModal } from "../../ui_utilities"
+import { handleGetMachineName, passSetRunMode } from "../../main2worker"
+import { RUN_MODE, canDriveTakeImage, getDefaultDiskDriveIndex, machineHasThreeInchBay } from "../../../common/utility"
 import {
   APPLE2MIRROR_BASE_URL,
   APPLE2MIRROR_DIALOG_STATE_KEY,
@@ -29,6 +31,20 @@ const PAGE_SIZE = 48
 // (one has 500+ disks); those must load only the disk that was clicked instead
 // of downloading the entire set.
 const MAX_SWAPPER_DISKS = 12
+
+// Drive indices are paired D1/D2 within one controller: S7 (0/1), S6 (2/3) and
+// the IIgs slot-5 3.5" pair (4/5).
+const getDrivePairPartner = (index: number): number => {
+  switch (index) {
+    case 0: return 1
+    case 1: return 0
+    case 2: return 3
+    case 3: return 2
+    case 4: return 5
+    case 5: return 4
+    default: return 3
+  }
+}
 
 interface Apple2MirrorDialogProps {
   driveIndex: number
@@ -253,6 +269,73 @@ const Apple2MirrorDialog = (props: Apple2MirrorDialogProps) => {
         setError(t("apple2Mirror.loadFailed"))
         return
       }
+      setDetail(null)
+      closeDialog()
+      props.onLoadSuccess?.()
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t("apple2Mirror.loadFailed"))
+    } finally {
+      setLoadingDisk(false)
+      showGlobalProgressModal(false)
+    }
+  }
+
+  // Mount disk 1 in D1 and the rest in D2 (active disk plus standby set), for
+  // titles that expect two drives (Rastan and most GS games, What is the Apple
+  // IIGS? launcher, ...).
+  const loadDiskToBothDrives = async (title: Apple2MirrorTitle) => {
+    if (title.disks.length < 2) return
+    setLoadingDisk(true)
+    showGlobalProgressModal(true, t("disk.downloadingDisk"))
+    try {
+      const hasThreeInchBay = machineHasThreeInchBay(handleGetMachineName())
+      const first = title.disks[0]
+      const requestedIndex = props.driveIndex
+      const primaryIndex = requestedIndex >= 0 &&
+        canDriveTakeImage(requestedIndex, first.name, first.size || 0, hasThreeInchBay)
+        ? requestedIndex
+        : getDefaultDiskDriveIndex(first.name, first.size || 0, hasThreeInchBay)
+      const partnerIndex = getDrivePairPartner(primaryIndex)
+
+      resetAllDiskDrives()
+      const primaryLoaded = await handleSetDiskFromURL(
+        first.url,
+        undefined,
+        primaryIndex,
+        undefined,
+        undefined,
+        undefined,
+        true, // preserveDriveIndex
+        false,
+        true, // noReset
+        true, // noBoot (boot once both drives are ready)
+      )
+      if (!primaryLoaded) {
+        setError(t("apple2Mirror.loadFailed"))
+        return
+      }
+
+      const restUrls = title.disks.slice(1).map(disk => disk.url)
+      const secondaryLoaded = restUrls.length > 1
+        ? await handleSetDiskSwapperFromURLs(restUrls, undefined, partnerIndex, true, true, true)
+        : await handleSetDiskFromURL(
+          restUrls[0],
+          undefined,
+          partnerIndex,
+          undefined,
+          undefined,
+          undefined,
+          true,
+          false,
+          true,
+          true,
+        )
+      if (!secondaryLoaded) {
+        setError(t("apple2Mirror.loadFailed"))
+        return
+      }
+
+      passSetRunMode(RUN_MODE.NEED_BOOT)
       setDetail(null)
       closeDialog()
       props.onLoadSuccess?.()
@@ -580,6 +663,14 @@ const Apple2MirrorDialog = (props: Apple2MirrorDialogProps) => {
                 ))}
               </div>
               <div className="a2m-detail-actions">
+                {detail.disks.length > 1 && detail.disks.length <= MAX_SWAPPER_DISKS && (
+                  <button
+                    className="a2m-load-btn"
+                    disabled={loadingDisk}
+                    onClick={() => void loadDiskToBothDrives(detail)}>
+                    {t("apple2Mirror.loadMultiDrive")}
+                  </button>
+                )}
                 {detail.disks.length > 1 && detail.disks.length <= MAX_SWAPPER_DISKS && (
                   <button
                     className="a2m-load-btn"

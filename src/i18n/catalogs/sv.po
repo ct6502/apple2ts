@@ -3169,3 +3169,7 @@ msgstr ""
 msgctxt "apple2Mirror.loadDiskSet"
 msgid "Load {{count}}-Disk Set"
 msgstr ""
+
+msgctxt "apple2Mirror.loadMultiDrive"
+msgid "Load to Multiple Drives"
+msgstr ""
