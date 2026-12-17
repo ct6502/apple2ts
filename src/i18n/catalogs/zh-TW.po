@@ -2832,6 +2832,10 @@ msgctxt "apple2Mirror.load"
 msgid "Load"
 msgstr "載入"
 
+msgctxt "apple2Mirror.loadDiskSet"
+msgid "Load {{count}}-Disk Set"
+msgstr "載入 {{count}} 片磁碟組"
+
 msgctxt "apple2Mirror.sortTitleAsc"
 msgid "Title A to Z"
 msgstr "標題 A→Z"

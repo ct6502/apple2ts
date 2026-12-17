@@ -3357,3 +3357,7 @@ msgstr ""
 msgctxt "apple2Mirror.loadingCollection"
 msgid "Loading the collection..."
 msgstr ""
+
+msgctxt "apple2Mirror.loadDiskSet"
+msgid "Load {{count}}-Disk Set"
+msgstr ""

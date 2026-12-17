@@ -573,13 +573,21 @@ const Apple2MirrorDialog = (props: Apple2MirrorDialogProps) => {
                       <div className="a2m-disk-name" title={disk.name}>{disk.name}</div>
                       <div className="a2m-disk-size">{formatBytes(disk.size)}</div>
                     </div>
-                    <button className="a2m-load-btn" disabled={loadingDisk} onClick={() => void loadDisk(disk, detail)}>
+                    <button className="a2m-load-btn" disabled={loadingDisk} onClick={() => void loadDisk(disk)}>
                       {t("apple2Mirror.load")}
                     </button>
                   </div>
                 ))}
               </div>
               <div className="a2m-detail-actions">
+                {detail.disks.length > 1 && detail.disks.length <= MAX_SWAPPER_DISKS && (
+                  <button
+                    className="a2m-load-btn"
+                    disabled={loadingDisk}
+                    onClick={() => void loadDisk(detail.disks[0], detail)}>
+                    {t("apple2Mirror.loadDiskSet", { count: String(detail.disks.length) })}
+                  </button>
+                )}
                 <button className="a2m-detail-close" onClick={() => setDetail(null)}>{t("messages.cancel")}</button>
               </div>
             </div>

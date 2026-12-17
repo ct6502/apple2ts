@@ -2473,6 +2473,10 @@ msgctxt "apple2Mirror.load"
 msgid "Load"
 msgstr ""
 
+msgctxt "apple2Mirror.loadDiskSet"
+msgid "Load {{count}}-Disk Set"
+msgstr ""
+
 msgctxt "apple2Mirror.sortTitleAsc"
 msgid "Title A to Z"
 msgstr ""
