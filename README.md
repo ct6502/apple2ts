@@ -67,6 +67,12 @@ Apple2TS provides full emulation for 5.25" floppy drives, the IIgs's built-in 3.
   - Hard Drive: `&s7d1=...`, `&s7d2=...` (or `&harddrive=...`, `&harddrive2=...`).
   - VERA SD: `&s2d1=...`, `&s4d1=...`.
   - Multi-Disk Extra Slots: `&s6d1_1=...`, `&s6d1_2=...`, `&s6d2_1=...`, `&s7d1_1=...`, `&s2d1_1=...`, etc.
+- **Machine aliases for title links**: third-party sites can link a specific title and pin the machine it needs. Both aliases work on **both** `apple2ts.com` and `apple2gts.com`, independent of the deployment's Settings droplist:
+  - `machine=iie` selects the enhanced Apple IIe (the classic II/II+/IIe/IIc family).
+  - `machine=iigs` (or the shorter `machine=gs`) selects the Apple IIgs; `machine=apple2gs` keeps working as before.
+  - Apple II title example: `https://apple2ts.com/?machine=iie&boot=1&s6d1=<URL-encoded disk URL>` (also valid on `apple2gts.com`).
+  - IIgs title example: `https://apple2gts.com/?machine=iigs&boot=1&s7d1=<URL-encoded disk URL>` (also valid on `apple2ts.com`).
+  - To avoid choosing a bay, put the disk URL in the fragment and let the emulator pick the right drive by media size: `https://apple2gts.com/?machine=iigs&boot=1#<URL-encoded disk URL>`. Always URL-encode the disk URL and keep `boot=1`.
 - **Link Builder UI**: Click the **Link** icon in the toolbar to visually configure slot options, color modes, and multi-disk sets using the expandable `+` / `-` disk inputs.
 
 ---
