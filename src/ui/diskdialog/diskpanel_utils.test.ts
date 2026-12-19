@@ -39,6 +39,7 @@ jest.mock("./screenshot_utils", () => ({
 }))
 
 import { RUN_MODE } from "../../common/utility"
+import { apple2gtsCollection } from "../devices/disk/apple2gtscollection"
 import { createHdv, DISK_COLLECTION_ITEM_TYPE, getExportBadgeInfo, getExportFilename, getMultiDiskConfigFromItem, hasMultipleDisks, getPrimaryDiskUrl, loadDisk, loadDiskIntoDrive } from "./diskpanel_utils"
 
 describe("getExportFilename", () => {
@@ -314,6 +315,22 @@ describe("getMultiDiskConfigFromItem", () => {
     ])
   })
 })
+
+
+  test("mounts the What is the Apple IIGS? launcher as A plus the B..G changer", () => {
+    const launcher = apple2gtsCollection.find(
+      (disk) => disk.title === "What is the Apple IIgs Launcher")
+    expect(launcher).toBeTruthy()
+    const config = getMultiDiskConfigFromItem(launcher as DiskCollectionItem)
+    expect(config.drives.map((drive) => drive.index)).toEqual([0, 1])
+    // A_Boot.po is a single disk pinned to S7,D1; B..G is one changer group on
+    // S7,D2, whose standby volumes the card exposes as SmartPort units 3..7.
+    expect(config.drives[0].url).toMatch(/wita2gs_0_81\.zip::A_Boot\.po$/)
+    expect(config.drives[0].swapperUrls).toBeUndefined()
+    expect(config.drives[1].swapperUrls).toHaveLength(6)
+    expect(config.drives[1].url).toMatch(/::B_Action Games\.hdv$/)
+    expect(hasMultipleDisks(config)).toBe(true)
+  })
 
 describe("createHdv", () => {
   beforeEach(() => {

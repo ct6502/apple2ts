@@ -467,3 +467,39 @@ export const decompressAllDiskFiles = async (
   }
 }
 
+
+/**
+ * A disk URL may pin one member of an archive instead of letting the archive
+ * pick a file: "https://host/launcher.zip::A_Boot.po". The "::" separator is
+ * not used by URL schemes or by the disk names we ship, so it is safe to split
+ * on the last occurrence.
+ */
+export interface ArchiveMemberRef {
+  archiveUrl: string
+  member?: string
+}
+
+export const splitArchiveMemberUrl = (value: string): ArchiveMemberRef => {
+  const index = value.lastIndexOf("::")
+  if (index <= 0) return { archiveUrl: value }
+  const archiveUrl = value.slice(0, index).trim()
+  const member = value.slice(index + 2).trim()
+  if (!archiveUrl || !member) return { archiveUrl: value }
+  return { archiveUrl, member }
+}
+
+/**
+ * Find a named file inside an extracted archive. Archives such as the What is
+ * the Apple IIGS? launcher keep their images in a folder ("wita2gs_0_81/..."),
+ * so compare base names and ignore case.
+ */
+export const findArchiveMember = <T extends { filename: string }>(
+  files: T[],
+  member: string,
+): T | undefined => {
+  const wanted = member.split("/").pop()?.trim().toLowerCase()
+  if (!wanted) return undefined
+  const baseName = (filename: string) => (filename.split("/").pop() ?? filename).toLowerCase()
+  return files.find(file => baseName(file.filename) === wanted) ??
+    files.find(file => file.filename.toLowerCase() === wanted)
+}

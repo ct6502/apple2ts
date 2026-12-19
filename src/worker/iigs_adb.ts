@@ -968,6 +968,13 @@ export class IIGSADB {
       || ((this.interruptEnables & STATUS_DATA_INTERRUPT) !== 0 && this.dataRegisterFull())
   }
 
+  // INTFLAG ($C046) bit 7 reports the live state of mouse button 0 (left):
+  // 1 = pressed, 0 = released. The button fields hold 0x80 when released and
+  // 0x00 when pressed (see button0Down above), the same convention as $C024.
+  mouseButtonDown(): boolean {
+    return this.button0Down === 0
+  }
+
   // The soft-switch bytes in RAM hold only what the CPU wrote to $C027. The
   // micro-controller's latched interrupt enables, modes and queued reports are
   // emulator state and cannot be rebuilt from memory. A save state that leaves

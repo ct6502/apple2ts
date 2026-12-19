@@ -536,8 +536,9 @@ const doAdvance6502 = () => {
         runPendingShrPass()
       }
     }
-    // The IIgs IRQ line is level-driven by $C046 bit 7 ("a source is pending
-    // AND enabled"), not latched. Re-evaluate it every instruction rather than
+    // The IIgs IRQ line is level-driven by the enabled pending sources (the
+    // value $C046 reports as bit0 IRQASSERTED), not latched. Re-evaluate it
+    // every instruction rather than
     // only inside the VBL window: as soon as the handler acknowledges via
     // $C047 the line drops. Sampling it only during VBL let a stale
     // cpu.irqPending survive across VBL windows and fire a spurious IRQ the

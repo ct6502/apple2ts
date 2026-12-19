@@ -6,6 +6,7 @@ jest.mock("../../main2worker", () => ({
   passSetDriveNewData: jest.fn(),
   requestSetDriveNewData: jest.fn(),
   passSetDriveProps: jest.fn(),
+  passSetSmartPortExtraUnits: jest.fn(),
   passSetBinaryBlock: jest.fn(),
   passSetPasteText: jest.fn(),
   handleGetRunMode: jest.fn(() => 0), // RUN_MODE.IDLE

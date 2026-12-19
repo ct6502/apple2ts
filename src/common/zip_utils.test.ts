@@ -1,5 +1,5 @@
 import * as fflate from "fflate"
-import { unzipSingleFile, decompressSingleFile, unzipAllDiskFiles, decompressAllDiskFiles } from "./zip_utils"
+import { unzipSingleFile, decompressSingleFile, unzipAllDiskFiles, decompressAllDiskFiles, splitArchiveMemberUrl, findArchiveMember } from "./zip_utils"
 
 if (typeof globalThis.TextDecoder === "undefined") {
    
@@ -172,5 +172,30 @@ describe("zip_utils decompression", () => {
     expect(unzipped?.length).toBe(2)
     expect(unzipped?.[0].filename).toBe("BAD_APPLE.DSK")
     expect(unzipped?.[1].filename).toBe("BAD_APPLE_DATA.DSK")
+  })
+})
+
+describe("archive member URLs", () => {
+  test("splits the member selector off a URL", () => {
+    expect(splitArchiveMemberUrl("https://host/launcher.zip::A_Boot.po"))
+      .toEqual({ archiveUrl: "https://host/launcher.zip", member: "A_Boot.po" })
+    // A plain URL (including one with a path or query) is left alone.
+    expect(splitArchiveMemberUrl("https://host/dir/game.hdv"))
+      .toEqual({ archiveUrl: "https://host/dir/game.hdv" })
+    // Empty halves are not a member reference.
+    expect(splitArchiveMemberUrl("::A_Boot.po")).toEqual({ archiveUrl: "::A_Boot.po" })
+    expect(splitArchiveMemberUrl("https://host/launcher.zip::"))
+      .toEqual({ archiveUrl: "https://host/launcher.zip::" })
+  })
+
+  test("finds a member by base name, ignoring the archive folder and case", () => {
+    const files = [
+      { filename: "wita2gs_0_81/A_Boot.po" },
+      { filename: "wita2gs_0_81/B_Action Games.hdv" },
+    ]
+    expect(findArchiveMember(files, "B_Action Games.hdv")?.filename).toBe("wita2gs_0_81/B_Action Games.hdv")
+    expect(findArchiveMember(files, "wita2gs_0_81/a_boot.PO")?.filename).toBe("wita2gs_0_81/A_Boot.po")
+    expect(findArchiveMember(files, "C_Missing.hdv")).toBeUndefined()
+    expect(findArchiveMember(files, "")).toBeUndefined()
   })
 })

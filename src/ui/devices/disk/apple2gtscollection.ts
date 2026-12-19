@@ -9,7 +9,42 @@
 // unless params pins a faster clock (the Generic GS/OS 6.0.1 volume needs 14.3
 // MHz to come up). A title that needs the other system ROM sets romVersion:
 // "01"; otherwise the loader boots it on ROM 03.
+
+// The What is the Apple IIGS? launcher installs as one archive holding the boot
+// volume plus the B..G volumes. A bay value can pin one archive member with the
+// "<archive url>::<member>" syntax, so the launcher is mounted the same way it is
+// on real hardware: A_Boot.po boots from S7,D1 and B..G are the S7,D2 changer,
+// whose standby volumes are published as SmartPort units 3..7 (harddriveextra.ts)
+// so the launcher sees volumes A..G.
+const WITA2GS_ARCHIVE = "https://apple2mirror.com/iigs/ninjaforce/wita2gs_0_81.zip"
+const wita2gsMember = (name: string) => `${WITA2GS_ARCHIVE}::${name}`
+
 export const apple2gtsCollection: DiskCollectionItem[] = [
+  {
+    type: "apple2gts",
+    title: "What is the Apple IIgs Launcher",
+    lastUpdated: new Date(0),
+    diskUrl: {
+      s7d1: wita2gsMember("A_Boot.po"),
+      s7d2: [
+        wita2gsMember("B_Action Games.hdv"),
+        wita2gsMember("C_Adventure and Sim Games.hdv"),
+        wita2gsMember("D_Board Games and RPGs.hdv"),
+        wita2gsMember("E_Sports and Unreleased Games.hdv"),
+        wita2gsMember("F_Demos.hdv"),
+        wita2gsMember("G_Games with Path Mods.hdv"),
+      ],
+    },
+    imageUrl: "disks/wita2gs.png",
+    detailsUrl: "https://www.ninjaforce.com/html/news.html",
+    // The collection preselected an OS/ROM per title: boot it on ROM 01, the
+    // revision its titles are built for. ROM 03 breaks several titles (see the
+    // v0.8.0 release notes) and Wolfenstein 3D aborts after its splash there.
+    params: "speed=2.8mhz",
+    romVersion: "01",
+    // Size of the shared archive; each bay then holds one of its members.
+    fileSize: 123742840,
+  },
   {
     type: "apple2gts",
     title: "Tass Time GS",

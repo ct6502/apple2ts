@@ -5,6 +5,7 @@ import * as savestate from "../../save_restore_ui"
 
 jest.mock("../../main2worker", () => ({
   passSetDriveProps: jest.fn(),
+  passSetSmartPortExtraUnits: jest.fn(),
   handleGetSlotConfig: jest.fn(() => 0),
   handleGetRunMode: jest.fn(() => 0), // RUN_MODE.IDLE
 }))

@@ -14,9 +14,12 @@ import { iigsRegisters } from "./memory"
 
 export const iigsIrqState = { vblPending: false, quarterSecondPending: false, vgcIntReg: 0 }
 
-// IIgs interrupt state, mirroring web-a2e's iigs_memory: $C046 reports which
-// sources are pending (bit3 VBL, bit4 quarter-second) plus bit7 = "a source
-// is pending AND enabled". The flags survive reads; only $C047 clears them.
+// IIgs interrupt state, following the Apple IIgs Hardware Reference / MAME's
+// apple2gs model: $C046 INTFLAG reports the VBL and quarter-second status
+// flags (bit3/bit4, latched even when the source is disabled and cleared only
+// by $C047), bit0 = IRQ line asserted (some enabled source pending), bit5 = AN3
+// input, and bit7 = mouse button 0 down. Bit7 is not the interrupt level; the
+// live IRQ line is iigsInterruptPending() below.
 export const sccRegSelect = [0, 0] // [Channel B ($C038), Channel A ($C039)]
 // SCC channel A is the IIgs built-in printer port. Only the pieces the ROM's
 // printer firmware actually drives are modelled: an always-idle transmitter
@@ -190,7 +193,8 @@ export const sccRxDequeue = (channel: number) => {
 // $C023: bit 0: ext int en, bit 1: scanline en, bit 2: 1-sec en, bit 5: scanline asserted, bit 6: 1-sec asserted, bit 7: vgc irq asserted
 
 // Latency of a raised/acknowledged IIgs IRQ source. The run loop used to
-// re-evaluate the level-driven $C046 line after every instruction; the batch
+// re-evaluate the level-driven IRQ line (reported as $C046 bit0 IRQASSERTED)
+// after every instruction; the batch
 // loop only re-evaluates it on its 32-CPU-cycle housekeeping tick, which is
 // 11.4 us at 2.8 MHz - 18% of a scanline. Raster-synced software (DreamGrafix
 // 3200-colour writes each line's palette inside that line's own budget) needs
