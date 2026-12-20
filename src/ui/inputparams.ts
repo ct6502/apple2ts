@@ -205,8 +205,21 @@ export const handleInputParams = (paramString = "") => {
   // apple2gts.com boot a classic title the same way. Unknown values keep today's
   // fallback behaviour; getAppMachineNameOrDefault remains the Settings/remote
   // API contract.
+  //
+  // Short link aliases are accepted too, so a site can use the same friendly
+  // ?machine=gs with any title (Apple II or IIgs) and still land on the GS:
+  // "gs"/"iigs"/"2gs" -> APPLE2GS and the classic abbreviations map to their
+  // matching board.
+  const machineAliases: Record<string, MACHINE_NAME> = {
+    GS: "APPLE2GS",
+    IIGS: "APPLE2GS",
+    "2GS": "APPLE2GS",
+    IIE: "APPLE2EE",
+    APPLE2E: "APPLE2EE",
+    "2E": "APPLE2EE",
+  }
   if (machineParam) {
-    const resolvedMachine = ALL_MACHINE_NAMES.find(name => name === machineParam)
+    const resolvedMachine = machineAliases[machineParam] ?? ALL_MACHINE_NAMES.find(name => name === machineParam)
     if (resolvedMachine) {
       urlMachine = resolvedMachine
       passSetMachineName(resolvedMachine)

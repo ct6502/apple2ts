@@ -754,6 +754,14 @@
     },
     {
       "group": "diskTemplates",
+      "id": "diskDrives.{{driveIndex}}.load.apple2Mirror",
+      "binding": "diskDrives.load.apple2Mirror",
+      "labelKey": "disk.Apple2Mirror",
+      "submenuTitleKey": "disk.loadDiskFromApple2Mirror",
+      "actionLabel": "Search"
+    },
+    {
+      "group": "diskTemplates",
       "id": "diskDrives.{{driveIndex}}.load.oneDrive",
       "binding": "diskDrives.load.cloudProvider",
       "providerId": "OneDrive",
@@ -969,6 +977,38 @@
       "group": "diskTemplates",
       "id": "diskDrives.demoZoo.result",
       "binding": "diskDrives.demoZoo.result",
+      "kind": "action",
+      "keepMenuOpen": true,
+      "contextualActionLabelKey": "retroControl.load"
+    },
+    {
+      "group": "diskTemplates",
+      "id": "diskDrives.{{driveIndex}}.apple2Mirror.category",
+      "binding": "diskDrives.apple2Mirror.category",
+      "kind": "action",
+      "keepMenuOpen": true,
+      "refreshAfterAction": true
+    },
+    {
+      "group": "diskTemplates",
+      "id": "diskDrives.{{driveIndex}}.apple2Mirror.title",
+      "binding": "diskDrives.apple2Mirror.title",
+      "kind": "action",
+      "textInput": true,
+      "keepMenuOpen": true,
+      "refreshAfterAction": true
+    },
+    {
+      "group": "diskTemplates",
+      "id": "diskDrives.{{driveIndex}}.apple2Mirror.resultsSeparator",
+      "binding": "diskDrives.apple2Mirror.resultsSeparator",
+      "separator": true,
+      "selectable": false
+    },
+    {
+      "group": "diskTemplates",
+      "id": "diskDrives.apple2Mirror.result",
+      "binding": "diskDrives.apple2Mirror.result",
       "kind": "action",
       "keepMenuOpen": true,
       "contextualActionLabelKey": "retroControl.load"

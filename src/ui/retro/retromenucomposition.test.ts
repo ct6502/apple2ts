@@ -1,4 +1,4 @@
-const mockGetCloudProvidersNeedingAuth = jest.fn<string[], [readonly DiskCollectionItem[]]>()
+﻿const mockGetCloudProvidersNeedingAuth = jest.fn<string[], [readonly DiskCollectionItem[]]>()
 const mockSignInToCloudProvider = jest.fn<Promise<boolean>, []>()
 jest.mock("../devices/disk/cloudauth", () => ({
   CLOUD_PROVIDER_NAMES: ["GoogleDrive", "OneDrive"],
@@ -267,6 +267,7 @@ describe("Retro menu metadata structure", () => {
     expect(loadFromItems.map(item => item.id)).toEqual([
       "diskDrives.0.load.internetArchive",
       "diskDrives.0.load.demoZoo",
+      "diskDrives.0.load.apple2Mirror",
       "diskDrives.0.load.oneDrive",
       "diskDrives.0.load.googleDrive",
     ])
@@ -275,6 +276,7 @@ describe("Retro menu metadata structure", () => {
       : item.label)).toEqual([
       "disk.InternetArchive",
       "disk.DemoZoo",
+      "disk.Apple2Mirror",
       "disk.OneDrive",
       "disk.GoogleDrive",
     ])
@@ -1023,3 +1025,4 @@ describe("Retro menu metadata structure", () => {
     }
   })
 })
+
