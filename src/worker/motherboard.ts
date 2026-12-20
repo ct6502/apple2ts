@@ -744,6 +744,19 @@ export const doReset = () => {
     const speedRegister = isIigsRom03() ? 0xC0 : 0x80
     setIigsSpeedRegister(speedRegister)
     iigsRegisters[0x36] = speedRegister
+    // Hardware reset values for the IIgs GCB/shadow and NEWVIDEO registers
+    // (gssquared MMU_IIgs::reset: reg_shadow=0x08, reg_new_video=0x01) and the
+    // ROMBANK bit of the $C068 state register. Doom and Wolfenstein leave
+    // $C035 at 0x7F (all shadowing inhibits, including IOLC) and $C029 at
+    // 0xC1 (SHR on, aux linear); without resetting them a Boot or Ctrl-Reset
+    // from those titles exposes fast RAM at bank $00/$01 $C000-$FFFF, so the
+    // reset vector and boot ROM read 0xFF: the CPU slides through 0xFF bytes
+    // and the screen shows the garbage grid (cold Boot), or a GS/OS warm start
+    // re-enters Doom's init and stops at the status-bar step (Reset).
+    // SWITCHES.NEWVIDEO is already cleared by resetSoftSwitches() above.
+    iigsRegisters[0x35] = 0x08
+    iigsRegisters[0x29] = 0x01
+    iigsRegisters[0x68] &= ~0x02
     // The IWM's logic state sequencer runs on wall-clock cycles. A reset can
     // follow a long pause (breakpoint, menu), so restart its timing rather
     // than letting it shift thousands of idle bits into the data register.
