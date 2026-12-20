@@ -730,12 +730,13 @@ export const doReset = () => {
   cpu.reset()
   if (isGSMachine(machineName)) {
     iigsClearInterrupts()
-    // A reset must clear the interrupt enable too, not just the pending flags.
-    // iigsClearInterrupts() leaves $C041 INTEN untouched; GS/OS keeps its VBL
-    // enable (bit 3) there, and the first post-reset VBL re-raises $C046 bit 7
-    // from the stale enable. The ROM then takes the diagnostic self-test path
-    // (System Bad: FFFF0000) instead of booting. Cold boot already zeroes $C041
-    // in memory.ts; Ctrl-Reset needs the same.
+    // A hardware reset clears the interrupt enable register as well as the
+    // pending flags: iigsClearInterrupts() leaves $C041 INTEN untouched, and
+    // GS/OS keeps its VBL enable (bit 3) there. Cold boot already zeroes $C041
+    // in memory.ts, so Ctrl-Reset does the same. (Note: $C046 bit7 is the mouse
+    // button state, not an interrupt flag; the ROM's FF:71A0 check treats it as
+    // "mouse held" to enter the self-test, so stale INTEN alone is not what
+    // produces System Bad: FFFF0000.)
     iigsRegisters[0x41] = 0
     // A hardware reset returns the CPU to fast mode; software reads the same
     // value back from $C036, so keep both views in step across Ctrl-Reset.

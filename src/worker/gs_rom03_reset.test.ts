@@ -19,13 +19,16 @@ import * as fs from "fs"
 // stale image forever. The test therefore requires a real repaint (the boot
 // screen must overwrite the old frame) before accepting the returned desktop.
 //
-// Diagnostic history: the reset boot runs the ROM's signature/self-test path at
-// FF:71A0. `$C046` bit 7 is a level-triggered interrupt pending-and-enabled bit;
-// after a reset the first VBL is pending, and if `$C041 INTEN` still holds the
-// GS/OS VBL enable, the ROM sees bit 7 and takes the diagnostic self-test
-// instead of booting: `System Bad: FFFF0000`, then the FF:02B2/C17C boot loop.
-// The warm reset must zero `$C041` (as a cold reset already does); otherwise
-// IigsClock.reset(false) alone is not enough.
+// Diagnostic history: the reset boot runs the ROM's signature/self-test check
+// at FF:71A0, which branches on `$C046` bit 7. Per the Apple IIgs Hardware
+// Reference / MAME apple2gs model, bit 7 is the mouse button 0 state ("mouse
+// held" enters the self-test), NOT the IRQ line level; the IRQ line is bit 0
+// (IRQASSERTED) and the VBL/quarter-second status flags are bits 3/4. An
+// earlier model wrongly reported bit 7 as "pending AND enabled", so a reset
+// with GS/OS's VBL enable still in `$C041` took the diagnostic self-test:
+// `System Bad: FFFF0000`, then the FF:02B2/C17C boot loop. The warm reset
+// still zeroes `$C041` (as a cold reset already does) so reset starts from
+// clean interrupt state.
 //
 // Exact in-scope root cause evidence: with the harness clearing INTEN by hand
 // after reset, the guest reaches the Finder again (ROM 03 frame 763, diff 1654;

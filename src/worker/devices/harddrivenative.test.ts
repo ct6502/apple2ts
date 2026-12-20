@@ -1,5 +1,6 @@
-import { doSetEmuDriveNewData, getHardDriveData } from "./drivestate"
+import { doSetEmuDriveNewData, getHardDriveData, getHardDriveState } from "./drivestate"
 import { handleNativeDriverIO, resetNativeHardDrive } from "./harddrivenative"
+import { resetExtraSmartPortUnits, setExtraSmartPortUnits } from "./harddriveextra"
 import { memGet24, memSet24 } from "../memory"
 import { doSetMachineName } from "../motherboard"
 import { setIsTesting } from "../worker2main"
@@ -117,6 +118,70 @@ test("unit 3 is the read-only /A2TS volume until it is ejected", () => {
   expect(memGet24(PB + 12) & 1).toBe(0)   // ejected until power-on
 })
 
+// The What is the Apple IIGS? launcher expects its seven volumes as SmartPort
+// units 1..7: A on unit 1, B on unit 2, C..G on units 3..7. Unit 3 is normally
+// the built-in read-only /A2TS volume, so a drive-2 standby volume published
+// there must take precedence over it; otherwise C (or whichever standby comes
+// first) is hidden and GS/OS prompts for a disk that is already mounted.
+test("a drive-2 standby volume on unit 3 takes over the built-in /A2TS volume", () => {
+  const data = Uint8Array.from({length: 512 * 8}, (_, i) => (i * 7 + 1) & 0xFF)
+  setExtraSmartPortUnits([{unit: 3, filename: "C.hdv", data}])
+  try {
+    expect(callCard(1, 3)).toBe(0)
+    expect(memGet24(PB + 12) & 3).toBe(1)  // present, writable
+    expect(get32(PB + 14)).toBe(8)
+    expect(callCard(2, 3, 2, 512)).toBe(0)
+    expect(readBuffer(512)).toEqual(data.slice(1024, 1536))
+    // Accessing a standby extra unit is shown on drive 2's S7,D2 indicator.
+    expect(getHardDriveState(2).status.trim()).toBe("0002")
+    expect(callCard(3, 3, 1, 512)).toBe(0)
+    expect(data.slice(512, 1024)).toEqual(readBuffer(512))
+  } finally {
+    resetExtraSmartPortUnits()
+  }
+  // With no standby media the built-in /A2TS volume is back on unit 3.
+  expect(callCard(1, 3)).toBe(0)
+  expect(memGet24(PB + 12) & 3).toBe(3)  // present, read only
+  expect(callCard(2, 3, 0, 512)).toBe(0)
+  expect(String.fromCharCode(...readBuffer(6))).toBe("A2TVOL")
+})
+
 test("the boot unit cannot be ejected", () => {
   expect(callCard(4, 1)).toBe(0x20)
+})
+
+// After a drive-2 disk swap, GS/OS's insert-disk retry skips unit 2 because it
+// still has the old mounted volume; a mirror unit publishes the live drive-2
+// image on a spare unit so the retry can find and mount it. Reads and writes
+// must go through drive 2's image, not a stale copy.
+test("a mirror extra unit serves drive 2's live media and tracks writes", () => {
+  const data = Uint8Array.from({length: 512 * nblocks}, (_, i) => (i * 3 + 7) & 0xFF)
+  const props: DriveProps = {
+    index: 1, hardDrive: true, drive: 2, filename: "C.hdv", status: "",
+    motorRunning: false, diskHasChanges: false, isWriteProtected: false,
+    diskData: data, lastAppleWriteTime: 0, cloudData: null,
+    writableFileHandle: null, lastLocalFileWriteTime: 0,
+  }
+  expect(doSetEmuDriveNewData(props, true)).toBe(true)
+  setExtraSmartPortUnits([{unit: 8, filename: "C.hdv", data: new Uint8Array(0), mirrorOfUnit: 2}])
+  try {
+    expect(callCard(1, 8)).toBe(0)
+    expect(memGet24(PB + 12) & 3).toBe(1)  // present, writable
+    expect(get32(PB + 14)).toBe(nblocks)
+    expect(callCard(2, 8, 2, 512)).toBe(0)
+    expect(readBuffer(512)).toEqual(data.slice(1024, 1536))
+    const written = Uint8Array.from({length: 512}, (_, i) => (i * 5 + 1) & 0xFF)
+    for (let i = 0; i < 512; i++) memSet24(BUFFER + i, written[i])
+    expect(callCard(3, 8, 3, 512)).toBe(0)
+    expect(getHardDriveData(2)[0].slice(3 * 512, 4 * 512)).toEqual(written)
+    expect(getHardDriveState(2).diskHasChanges).toBe(true)
+  } finally {
+    resetExtraSmartPortUnits()
+    doSetEmuDriveNewData({
+      index: 1, hardDrive: true, drive: 2, filename: "", status: "",
+      motorRunning: false, diskHasChanges: false, isWriteProtected: false,
+      diskData: new Uint8Array(0), lastAppleWriteTime: 0, cloudData: null,
+      writableFileHandle: null, lastLocalFileWriteTime: 0,
+    }, true)
+  }
 })

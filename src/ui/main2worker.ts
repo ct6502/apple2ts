@@ -605,6 +605,22 @@ export const passSetDriveWriteProtected = (index: number, isWriteProtected: bool
   doPostMessage(MSG_MAIN.DRIVE_WRITE_PROTECT, { index, isWriteProtected })
 }
 
+export interface SmartPortExtraUnitPayload {
+  unit: number
+  filename: string
+  data: Uint8Array
+  // When set, this unit mirrors the live media of another SmartPort unit (for
+  // example unit 2 after a drive-2 disk swap) instead of carrying its own image.
+  mirrorOfUnit?: number
+}
+
+// Expose the slot-7 drive-2 standby disks as additional SmartPort volumes
+// (starting at unit 3), so guests such as the What is the Apple IIGS? launcher
+// see every changer disk as its own volume.
+export const passSetSmartPortExtraUnits = (units: SmartPortExtraUnitPayload[]) => {
+  doPostMessage(MSG_MAIN.SMART_PORT_EXTRA_UNITS, units)
+}
+
 export const passSiriusJoyport = (mode: boolean) => {
   doPostMessage(MSG_MAIN.SIRIUS_JOYPORT, mode)
 }

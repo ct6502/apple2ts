@@ -20,6 +20,7 @@ jest.mock("../../main2worker", () => ({
   passSetDriveNewData: (...args: unknown[]) => mockPassSetDriveNewData(...args),
   requestSetDriveNewData: jest.fn(),
   passSetDriveProps: jest.fn(),
+  passSetSmartPortExtraUnits: jest.fn(),
   passSetDriveWriteProtected: (...args: unknown[]) => mockPassSetDriveWriteProtected(...args),
   passSetBinaryBlock: jest.fn(),
   passPasteText: jest.fn(),

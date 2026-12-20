@@ -1,5 +1,5 @@
 import { diskImages } from "./diskimages"
-import { unzipSingleFile, decompressSingleFile, decompressAllDiskFiles } from "../../../common/zip_utils"
+import { unzipSingleFile, decompressSingleFile, decompressAllDiskFiles, splitArchiveMemberUrl, findArchiveMember } from "../../../common/zip_utils"
 import { OneDriveCloudDrive } from "./onedriveclouddrive"
 import { GoogleDrive } from "./googledrive"
 import {
@@ -20,7 +20,7 @@ import {
   set2ImgWriteProtected,
 } from "../../../common/utility"
 import { clearDialogMessageContext, hasDialogMessageContext, showGlobalProgressModal } from "../../ui_utilities"
-import { passSetDriveNewData, requestSetDriveNewData, passSetDriveProps, passSetDriveWriteProtected, passSetBinaryBlock, passPasteText, handleGetRunMode, handleGetMachineName, passSetRunMode } from "../../main2worker"
+import { passSetDriveNewData, requestSetDriveNewData, passSetDriveProps, passSetDriveWriteProtected, passSetBinaryBlock, passPasteText, handleGetRunMode, handleGetMachineName, passSetRunMode, passSetSmartPortExtraUnits, type SmartPortExtraUnitPayload } from "../../main2worker"
 import { internetArchiveUrlProtocol, getDiskImageUrlFromIdentifier } from "./internetarchive_utils"
 import {
   isDemoZooDiskUrl,
@@ -176,7 +176,17 @@ const setDiskData = (
   if (cloudData) {
     cloudData.fileSize = data.length
   }
-  driveProps[index].filename = getCleanDiskFilename(filename)
+  const newFilename = getCleanDiskFilename(filename)
+  // Swapping the media in drive 2 (s7d2) after its initial mount is a disk
+  // change GS/OS has to discover: its prompt retry only scans units without a
+  // mounted volume, so unit 2 (assigned to the old volume) is skipped. The
+  // mirror below publishes the new media on a spare unit so that retry finds
+  // it. Initial mounts and boot-time swapper lists do not set this.
+  if (index === 1 && driveProps[1].filename !== "" && newFilename !== "" &&
+      newFilename !== driveProps[1].filename) {
+    drive2Swapped = true
+  }
+  driveProps[index].filename = newFilename
   driveProps[index].diskData = data
   // A locked .2mg (2IMG flags bit 31) is read-only media: show the drive panel's
   // lock and pass it on so the worker's slot-5 "disk locked" selector agrees.
@@ -218,6 +228,7 @@ const setDiskData = (
     standbyDisks[index] = []
     standbyActiveIndex[index] = 0
   }
+  syncSmartPortExtraUnits(index)
 
   return workerOperation
 }
@@ -263,6 +274,51 @@ export type StandbyDisk = {
 // pair, leaving S5,D1 with no badge and nothing to swap to.
 const standbyDisks: StandbyDisk[][] = Array.from({ length: MAX_DRIVES }, () => [])
 const standbyActiveIndex: number[] = Array.from({ length: MAX_DRIVES }, () => 0)
+
+// True once the media in drive 2 (s7d2) is swapped in after the initial mount.
+let drive2Swapped = false
+
+// The What is the Apple IIGS? launcher (and other multi-volume software) wants
+// its volumes as separate SmartPort units, not as one drive with a swapper
+// list. Drive 2's active disk stays unit 2; publish its standby disks as
+// read-only units starting at unit 3 so the guest sees every volume.
+const SMART_PORT_EXTRA_FIRST_UNIT = 3
+const SMART_PORT_EXTRA_MAX_UNITS = 6   // units 3..8, matching harddriveextra.ts
+
+function syncSmartPortExtraUnits(driveIndex: number) {
+  if (driveIndex !== 1) return
+  const disks = standbyDisks[1]
+  const activeIndex = standbyActiveIndex[1] ?? 0
+  const units: SmartPortExtraUnitPayload[] = []
+  for (let i = 0; i < disks.length && units.length < SMART_PORT_EXTRA_MAX_UNITS; i++) {
+    if (i === activeIndex) continue
+    const disk = disks[i]
+    if (!disk?.diskData?.length) continue
+    units.push({
+      unit: SMART_PORT_EXTRA_FIRST_UNIT + units.length,
+      filename: disk.filename,
+      data: disk.diskData,
+    })
+  }
+  // After a swap, GS/OS's "Please insert the disk" retry only scans SmartPort
+  // units that do not already have a mounted volume; unit 2 still counts as the
+  // old volume (B) and is skipped, even though it now holds the requested disk
+  // (C). Mirror the live drive-2 media on the next spare unit so the retry
+  // finds it. A mirror references the drive's live image, so writes still go
+  // through drive 2's state and are saved.
+  const active = driveProps[1]
+  const mirrorUnit = SMART_PORT_EXTRA_FIRST_UNIT + units.length
+  if (drive2Swapped && active?.diskData?.length &&
+      mirrorUnit <= SMART_PORT_EXTRA_FIRST_UNIT + SMART_PORT_EXTRA_MAX_UNITS - 1) {
+    units.push({
+      unit: mirrorUnit,
+      filename: active.filename,
+      data: new Uint8Array(0),
+      mirrorOfUnit: 2,
+    })
+  }
+  passSetSmartPortExtraUnits(units)
+}
 
 // Standby lists are built by several loaders (local files, remote URLs, cloud
 // accounts, archives) that never parse the image, and they all hand out
@@ -329,12 +385,16 @@ export const setStandbyDisks = (driveIndex: number, disks: StandbyDisk[], active
   if (driveIndex < 0 || driveIndex >= MAX_DRIVES) return
   standbyDisks[driveIndex] = disks.map(withImageWriteProtection)
   standbyActiveIndex[driveIndex] = Math.max(0, Math.min(activeIndex, disks.length - 1))
+  // A freshly loaded swapper set starts with its first disk active; no swap yet.
+  if (driveIndex === 1) drive2Swapped = false
+  syncSmartPortExtraUnits(driveIndex)
 }
 
 export const appendStandbyDisks = (driveIndex: number, newDisks: StandbyDisk[]) => {
   if (driveIndex < 0 || driveIndex >= MAX_DRIVES) return
   getStandbyDisks(driveIndex)
   standbyDisks[driveIndex].push(...newDisks.map(withImageWriteProtection))
+  syncSmartPortExtraUnits(driveIndex)
 }
 
 export const swapStandbyDisk = async (
@@ -369,8 +429,10 @@ export const swapStandbyDisk = async (
   driveProps[driveIndex].lastLocalFileWriteTime = target.lastLocalFileWriteTime
   driveProps[driveIndex].lastAppleWriteTime = target.lastAppleWriteTime
 
+  if (driveIndex === 1) drive2Swapped = true
   passSetDriveNewData(driveProps[driveIndex], true)
   updateDisplay?.()
+  syncSmartPortExtraUnits(driveIndex)
 }
 
 export const removeStandbyDisk = (
@@ -399,6 +461,7 @@ export const removeStandbyDisk = (
     }
     updateDisplay?.()
   }
+  syncSmartPortExtraUnits(driveIndex)
 }
 
 export const ejectAllDisks = (driveIndex: number, updateDisplay?: UpdateDisplay) => {
@@ -433,13 +496,17 @@ export const handleEjectDisk = (index: number) => {
   driveProps[index] = initDriveProps(index, driveProps[index].drive, driveProps[index].hardDrive)
   standbyDisks[index] = []
   standbyActiveIndex[index] = 0
+  if (index === 1) drive2Swapped = false
   passSetDriveNewData(driveProps[index])
+  syncSmartPortExtraUnits(index)
 }
 
 export const requestEjectDisk = (index: number) => {
   driveProps[index] = initDriveProps(index, driveProps[index].drive, driveProps[index].hardDrive)
   standbyDisks[index] = []
   standbyActiveIndex[index] = 0
+  if (index === 1) drive2Swapped = false
+  syncSmartPortExtraUnits(index)
   return requestSetDriveNewData(driveProps[index])
 }
 
@@ -978,7 +1045,7 @@ const resolveDemoZooProductionDisks = async (prodId: string): Promise<string[]> 
   return sortDemoZooDisks(resolvedUrls)
 }
 
-export const fetchDiskBufferAndNameFromURL = async (
+const fetchUncachedDiskBufferAndNameFromURL = async (
   rawUrl: string,
   debug?: (message: string) => void,
 ): Promise<{ buffer: ArrayBuffer; name: string; allDisks?: StandbyDisk[] } | null> => {
@@ -1123,6 +1190,64 @@ export const fetchDiskBufferAndNameFromURL = async (
     debug?.(`Error processing disk buffer from ${url}: ${err}`)
     return null
   }
+}
+
+// A disk URL can pin one member of an archive ("<zip url>::<member>"), so a
+// single multi-volume zip can fill several bays and changer slots: the What is
+// the Apple IIGS? launcher ships A_Boot.po plus the B..G volumes in one 118 MB
+// zip. Keep the decoded archive while its members are being fetched - a launcher
+// mount asks for seven of them - otherwise every member would download and
+// unpack the whole archive again. The entry is dropped after a minute so the
+// decoded images do not stay pinned in memory.
+type ArchiveSource = { buffer: ArrayBuffer; name: string; allDisks?: StandbyDisk[] }
+const archiveSources = new Map<string, Promise<ArchiveSource | null>>()
+const ARCHIVE_SOURCE_CACHE_MS = 60000
+const ARCHIVE_SOURCE_LIMIT = 2
+
+const releaseArchiveSource = (archiveUrl: string, pending: Promise<ArchiveSource | null>) => {
+  setTimeout(() => {
+    if (archiveSources.get(archiveUrl) === pending) archiveSources.delete(archiveUrl)
+  }, ARCHIVE_SOURCE_CACHE_MS)
+}
+
+export const fetchDiskBufferAndNameFromURL = async (
+  rawUrl: string,
+  debug?: (message: string) => void,
+): Promise<{ buffer: ArrayBuffer; name: string; allDisks?: StandbyDisk[] } | null> => {
+  const { archiveUrl, member } = splitArchiveMemberUrl(rawUrl)
+  if (!member) return fetchUncachedDiskBufferAndNameFromURL(archiveUrl, debug)
+
+  let pending = archiveSources.get(archiveUrl)
+  if (!pending) {
+    pending = fetchUncachedDiskBufferAndNameFromURL(archiveUrl, debug)
+    archiveSources.set(archiveUrl, pending)
+    releaseArchiveSource(archiveUrl, pending)
+    while (archiveSources.size > ARCHIVE_SOURCE_LIMIT) {
+      const oldest = archiveSources.keys().next().value
+      if (oldest === undefined || oldest === archiveUrl) break
+      archiveSources.delete(oldest)
+    }
+  }
+
+  const archive = await pending
+  if (!archive) {
+    if (archiveSources.get(archiveUrl) === pending) archiveSources.delete(archiveUrl)
+    return null
+  }
+  const standby = findArchiveMember(archive.allDisks ?? [], member)
+  if (standby?.diskData) {
+    const { buffer, byteOffset, byteLength } = standby.diskData
+    return {
+      buffer: buffer.slice(byteOffset, byteOffset + byteLength) as ArrayBuffer,
+      name: getCleanDiskFilename(standby.filename),
+    }
+  }
+  if (!archive.allDisks && findArchiveMember([{ filename: archive.name }], member)) {
+    return { buffer: archive.buffer, name: archive.name }
+  }
+  console.error(`Archive ${archiveUrl} does not contain ${member}`)
+  debug?.(`Archive ${archiveUrl} does not contain ${member}`)
+  return null
 }
 
 const setDiskFromURL = async (url: string,
@@ -1622,6 +1747,7 @@ export const prepWritableFile = async (index: number, writableFileHandle: Writab
 }
 
 export const resetAllDiskDrives = () => {
+  drive2Swapped = false
   for (let i=0; i < MAX_DRIVES; i++) {
     setDiskData(i, new Uint8Array(), "", null, null, -1)
   }

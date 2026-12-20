@@ -10,6 +10,7 @@ import {
   getStandbyDisks,
   handleGetDriveProps,
   handleSetDiskData,
+  resetAllDiskDrives,
   setStandbyDisks,
   swapStandbyDisk,
   StandbyDisk,
@@ -17,9 +18,11 @@ import {
 import { MAX_DRIVES } from "../../../common/utility"
 
 const mockPassSetDriveNewData = jest.fn()
+const mockPassSetSmartPortExtraUnits = jest.fn()
 
 jest.mock("../../main2worker", () => ({
   passSetDriveNewData: (...args: unknown[]) => mockPassSetDriveNewData(...args),
+  passSetSmartPortExtraUnits: (...args: unknown[]) => mockPassSetSmartPortExtraUnits(...args),
   requestSetDriveNewData: jest.fn(),
   passSetDriveProps: jest.fn(),
   passSetBinaryBlock: jest.fn(),
@@ -69,7 +72,31 @@ const mount = (index: number, filename: string, marker: number) => {
 }
 
 describe("disk swapper standby groups", () => {
-  beforeEach(() => mockPassSetDriveNewData.mockClear())
+  beforeEach(() => {
+    mockPassSetDriveNewData.mockClear()
+    mockPassSetSmartPortExtraUnits.mockClear()
+  })
+
+  // GS/OS's prompt retry only scans SmartPort units without a mounted volume, so
+  // swapping drive 2's media must also publish the new image on a spare unit;
+  // otherwise unit 2 is skipped and the "Please insert the disk" prompt repeats.
+  test("a drive-2 swap mirrors the new active media on a spare SmartPort unit", async () => {
+    resetAllDiskDrives()
+    mount(1, "B.hdv", 2)
+    setStandbyDisks(1, [standby(1, "B.hdv", 2), standby(1, "C.hdv", 3), standby(1, "D.hdv", 4)])
+    mockPassSetSmartPortExtraUnits.mockClear()
+    await swapStandbyDisk(1, 1)
+    const units = mockPassSetSmartPortExtraUnits.mock.calls.at(-1)?.[0] as Array<{
+      unit: number, filename: string, data: Uint8Array, mirrorOfUnit?: number
+    }>
+    expect(units.map((u) => [u.unit, u.filename])).toEqual([
+      [3, "B.hdv"],
+      [4, "D.hdv"],
+      [5, "C.hdv"],
+    ])
+    expect(units[2].mirrorOfUnit).toBe(2)
+    expect(units[2].data.length).toBe(0)   // live mirror, not a 32 MB copy
+  })
 
   test("every drive bay, slot 5 included, keeps its own group", () => {
     for (let index = 0; index < MAX_DRIVES; index++) {

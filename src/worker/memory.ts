@@ -1383,26 +1383,32 @@ const memGetSoftSwitch = (addr: number): number => {
               return iigsRegisters[0x41] & 0x1F
 
           case 0xC046: {
-              // $C046 INTFLAG (web-a2e interruptStatusRegister): bit3 = VBL
-              // pending, bit4 = quarter-second pending, bit7 = "some source is
-              // pending AND enabled in $C041". Flags report what happened
-              // regardless of the enable bits; only a $C047 write clears them.
-              // The boot gate at ff:8552/ff:8555 does `lda $c046` in 8-bit
-              // accumulator mode and `bmi` on bit 7 to take the interrupt
-              // manager installer at ff:8549 -> ff:854b (jsr $a1b8), which
-              // copies the E1 interrupt stubs into E1:$0010/$0080. Without a
-              // pending VBL the installer is skipped, E1:$0010 stays 0x00
-              // (BRK) and every interrupt storms.
+              // $C046 INTFLAG, per the Apple IIgs Hardware Reference and MAME's
+              // apple2gs model (INFLAG constants):
+              //   bit0 = IRQ asserted (some enabled source is pending)
+              //   bit3 = VBL occurred, bit4 = quarter-second occurred; these
+              //          status flags latch even when the source is disabled and
+              //          are cleared only by $C047
+              //   bit5 = AN3 input (high when $C05F has AN3 ON / DHIRES OFF)
+              //   bit6 = mouse button was down on last read (not modelled, as in
+              //          MAME; software polls the live button through $C024)
+              //   bit7 = mouse button 0 currently down (0x80 when pressed)
+              // BIT 7 IS NOT THE IRQ LINE LEVEL. The ROM boot check at
+              // ff:8555 / ff:71a0 branches on it as "mouse button held" to
+              // enter the diagnostic self-test. Treating bit 7 as "pending AND
+              // enabled" made every software reboot that jumps through the reset
+              // vector (GS/OS Quit / Quit to PRODOS -> JMP ($FFFC)) take that
+              // self-test while GS/OS's VBL enable was still in INTEN, printing
+              // "System Bad: FFFF0000" and beeping 10000 times (the high tone).
+              // The IRQ line itself is the live iigsInterruptPending() level,
+              // which the CPU samples at every instruction boundary.
               let val = 0
+              if (iigsInterruptPending()) val |= 0x01
               if (iigsIrqState.vblPending) val |= 0x08
               if (iigsIrqState.quarterSecondPending) val |= 0x10
-              const en = iigsRegisters[0x41]
-              if ((iigsIrqState.vblPending && (en & 0x08)) || (iigsIrqState.quarterSecondPending && (en & 0x10))) {
-                  val |= 0x80
-              }
-              // ADB interrupt is NOT gated by INTEN (web-a2e: adb.interruptPending()
-              // only needs its own enable bits from $C027 writes).
-              if (iigsADB.interruptPending()) val |= 0x80
+              // AN3 is high when $C05F selected AN3 ON / DHIRES OFF.
+              if (!SWITCHES.DHIRES.isSet) val |= 0x20
+              if (iigsADB.mouseButtonDown()) val |= 0x80
               return val
           }
 

@@ -23,6 +23,7 @@
 
 import { getCurrentMachineName, memGet24, memSet24, memGetBlock24, memSetBlock24 } from "../memory"
 import { getHardDriveData, getHardDriveState, passDriveData } from "./drivestate"
+import { FIRST_EXTRA_UNIT, LAST_EXTRA_UNIT, getExtraSmartPortUnit } from "./harddriveextra"
 import { toHex } from "../../common/utility"
 import { a2tsVolumeBytes, a2tsVolumeStored } from "./gsos/a2tsvolume.generated"
 
@@ -74,6 +75,14 @@ export const getNativeUnitData = (unit: number): [Uint8Array, number, number, bo
     const [data, offset, length] = getHardDriveData(unit)
     return [data, offset, length, getHardDriveState(unit).isWriteProtected]
   }
+  const extra = getExtraSmartPortUnit(unit)
+  if (extra) {
+    if (extra.mirrorOfUnit) {
+      const [data, offset, length] = getHardDriveData(extra.mirrorOfUnit)
+      return [data, offset, length, getHardDriveState(extra.mirrorOfUnit).isWriteProtected]
+    }
+    return [extra.data, 0, extra.data.length, extra.readOnly ?? false]
+  }
   if (unit === BUILTIN_UNIT && isBuiltinPresent()) {
     const volume = getBuiltinVolume()
     return [volume, 0, volume.length, true]
@@ -106,8 +115,11 @@ const isOnline = (unit: number) => {
 }
 
 const showAccess = (unit: number, block: number) => {
-  if (unit !== 1 && unit !== 2) return
-  const ds = getHardDriveState(unit)
+  // Standby extra units (3+) belong to drive 2; show their accesses on S7,D2.
+  const extra = getExtraSmartPortUnit(unit)
+  const targetUnit = extra?.mirrorOfUnit ?? (unit > 2 ? 2 : unit)
+  if (targetUnit !== 1 && targetUnit !== 2) return
+  const ds = getHardDriveState(targetUnit)
   ds.motorRunning = true
   ds.status = ` ${toHex(block, 4)}`
   if (!timerID) {
@@ -156,9 +168,13 @@ const doReadWrite = (pb: number, unit: number, isWrite: boolean) => {
   if (isWrite) {
     if (readOnly) return ERR_WRITE_PROTECTED
     data.set(memGetBlock24(buffer, count), offset + start)
-    const ds = getHardDriveState(unit)
-    ds.diskHasChanges = true
-    ds.lastAppleWriteTime = Date.now()
+    const extra = getExtraSmartPortUnit(unit)
+    const writeUnit = unit <= 2 ? unit : extra?.mirrorOfUnit
+    if (writeUnit === 1 || writeUnit === 2) {
+      const ds = getHardDriveState(writeUnit)
+      ds.diskHasChanges = true
+      ds.lastAppleWriteTime = Date.now()
+    }
   } else {
     memSetBlock24(buffer, data.subarray(offset + start, offset + start + count))
   }
@@ -168,7 +184,7 @@ const doReadWrite = (pb: number, unit: number, isWrite: boolean) => {
 
 const doEject = (unit: number) => {
   if (unit === 1) return ERR_BAD_REQUEST   // the boot unit
-  if (unit === BUILTIN_UNIT) {
+  if (unit === BUILTIN_UNIT && !getExtraSmartPortUnit(unit)) {
     builtinEjected = true
     return 0
   }
@@ -180,7 +196,9 @@ const doEject = (unit: number) => {
 const doCommand = (command: number) => {
   const pb = paramBlock
   const unit = memGet24(pb)
-  if (unit < 1 || unit > BUILTIN_UNIT) return ERR_NO_DEVICE
+  if (unit < 1 || unit > LAST_EXTRA_UNIT || (unit > BUILTIN_UNIT && unit < FIRST_EXTRA_UNIT)) {
+    return ERR_NO_DEVICE
+  }
   switch (command) {
     case CMD_INFO: return doInfo(pb, unit)
     case CMD_READ: return doReadWrite(pb, unit, false)

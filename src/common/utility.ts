@@ -175,6 +175,7 @@ export enum MSG_MAIN {
   ADB_TRACE_REQUEST,
   IIGS_DESK_PANEL,
   DRIVE_WRITE_PROTECT,
+  SMART_PORT_EXTRA_UNITS,
 }
 
 // Compatibility exports for legacy callers. The source of truth now lives in

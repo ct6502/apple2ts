@@ -4,8 +4,22 @@ import { getHardDriveData, getHardDriveState, passDriveData } from "./drivestate
 import { toHex } from "../../common/utility"
 import { parseAssembly } from ".././utility/assembler"
 import { BUILTIN_UNIT, getNativeUnitData, handleNativeDriverIO } from "./harddrivenative"
+import { getExtraSmartPortUnit } from "./harddriveextra"
 
 let timerID: NodeJS.Timeout | number = 0
+
+// Apple IIgs slot firmware records the high byte of its own ROM page at $07F8
+// whenever it is entered (PDBlock3's ROM does this in its $C9CA helper:
+// TSX / LDA $0102,X / STA $07F8). GS/OS's boot stub reads $07F8 to find the boot
+// device's firmware entry, so it must reflect the boot slot, not whichever ROM
+// page last ran. Slot 3's 80-column firmware writes $C3 there when the display
+// is set up; without restoring $C7 on each slot 7 firmware call, the launcher's
+// boot stub resolves $C382 (slot 3 ROM) instead of the slot 7 disk firmware and
+// fails to load SYSTEM:START.GS.OS.
+const SLOT7_FIRMWARE_PAGE = 0xc7
+const recordSlot7FirmwarePage = () => {
+  memSet(0x07f8, SLOT7_FIRMWARE_PAGE)
+}
 
 // $Cx00 + driverAddr = address for our hard drive driver
 // SmartPort driver is this address + 3
@@ -142,7 +156,8 @@ const setMemoryBlock24 = (addr: number, data: Uint8Array) => {
 const setSmartPortByte = (addr: number, value: number, extended = false) =>
   extended ? memSet24(addr & 0xFFFFFF, value) : memSet(addr, value)
 
-const hasSmartPortDrive = (unit: number) => unit >= 1 && unit <= SP_DRIVE_UNITS
+const hasSmartPortDrive = (unit: number) =>
+  unit >= 1 && unit <= SP_MAX_UNIT && (unit <= SP_DRIVE_UNITS || !!getExtraSmartPortUnit(unit))
 
 // Unit 3 is the card's built-in /A2TS volume (harddrivenative.ts).
 const getSmartPortDataLength = (unit: number) => getNativeUnitData(unit)[2]
@@ -174,6 +189,16 @@ const fixBlockCount32MB = (nblocks: number) => nblocks === 0x10000 ? 0xFFFF : nb
 
 const getSmartPortStatusByte = (unitNumber: number, dataLen: number) => {
   if (dataLen === 0) return SP_STATUS_OFFLINE
+  if (unitNumber > SP_DRIVE_UNITS) {
+    const extra = getExtraSmartPortUnit(unitNumber)
+    if (extra) {
+      if (extra.mirrorOfUnit) {
+        const mirrored = getHardDriveState(extra.mirrorOfUnit)
+        return mirrored.isWriteProtected ? SP_STATUS_WRITEPROT : SP_STATUS_ONLINE
+      }
+      return extra.readOnly ? SP_STATUS_WRITEPROT : SP_STATUS_ONLINE
+    }
+  }
   if (unitNumber === BUILTIN_UNIT) return SP_STATUS_WRITEPROT   // read only, never switched
   const ds = getHardDriveState(unitNumber)
   const base = ds?.isWriteProtected ? SP_STATUS_WRITEPROT : SP_STATUS_ONLINE
@@ -384,6 +409,32 @@ const processSmartPortAccess = () => {
         : read24(spParamList + 4)
       const blockStart = 512 * block
       accessedBlock = block
+      // Standby volumes published on units 3+ take over the unit; the built-in
+      // /A2TS volume still owns unit 3 when no standby media occupies it.
+      const extra = getExtraSmartPortUnit(unitNumber)
+      if (unitNumber > SP_DRIVE_UNITS && extra) {
+        const [extraData, extraOffset, extraLength] = getNativeUnitData(unitNumber)
+        if (extraLength === 0) {
+          setAccumulator(SP_ERROR_DEVICE_OFFLINE)
+          setCarry(true)
+          return
+        }
+        if (blockStart + 512 > extraLength) {
+          setAccumulator(SP_ERROR_IO)
+          setCarry(true)
+          return
+        }
+        const extraWrite = extended
+          ? getDataBlock24(bufferAddr, 512)
+          : getDataBlock(bufferAddr, 512)
+        extraData.set(extraWrite, blockStart + extraOffset)
+        if (extra.mirrorOfUnit) {
+          const mirrored = getHardDriveState(extra.mirrorOfUnit)
+          mirrored.diskHasChanges = true
+          mirrored.lastAppleWriteTime = Date.now()
+        }
+        break
+      }
       if (unitNumber === BUILTIN_UNIT) {
         setAccumulator(SP_ERROR_WRITE_PROTECTED)
         setCarry(true)
@@ -432,7 +483,13 @@ const processSmartPortAccess = () => {
       setCarry()
       return
   }
-  const ds = hasSmartPortDrive(unitNumber) ? getHardDriveState(unitNumber) : undefined
+  // Extra volumes (units 3+) all come from drive 2's media, and a mirror shares
+  // drive 2's live image; report their block accesses on drive 2's state so the
+  // S7,D2 drive indicator (last block / motor) follows activity on C..G too.
+  const extra = getExtraSmartPortUnit(unitNumber)
+  const ds = hasSmartPortDrive(unitNumber) && unitNumber <= SP_DRIVE_UNITS
+    ? getHardDriveState(unitNumber)
+    : extra ? getHardDriveState(extra.mirrorOfUnit ?? 2) : undefined
   if (ds) {
     ds.motorRunning = true
     if (accessedBlock >= 0) ds.status = ` ${toHex(accessedBlock, 4)}`
@@ -454,11 +511,13 @@ const processSmartPortAccess = () => {
 // it directly. Either way the TSX must have left X pointing at the stack, and
 // the handler may itself reply through X (status/DIB), so seed it afterwards.
 const processSmartPortAccessAtEntry = () => {
+  recordSlot7FirmwarePage()
   processSmartPortAccess()
   s6502.XReg = s6502.StackPtr & 0xFF
 }
 
 const processHardDriveBlockAccess = () => {
+  recordSlot7FirmwarePage()
   // Assume success. We will set failure if needed.
   setAccumulator(0)
   setCarry(false)

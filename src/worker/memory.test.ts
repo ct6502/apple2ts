@@ -35,6 +35,8 @@ import { hiresLineToAddress, RamWorksMemoryStart } from "../common/utility"
 import { setIsTesting } from "./worker2main"
 import { getApple2State, restoreApple2State } from "./save_restore_worker"
 import { resetSoftSwitches, SWITCHES } from "./softswitches"
+import { iigsSignalQuarterSecond } from "./memory_iigs_irq"
+import { iigsADB } from "./iigs_adb"
 import { setKeyboardState } from "./devices/keyboard"
 import { createMemoryPredicateMatcher, findMemory, getMemoryView } from "./memory_view"
 
@@ -1421,6 +1423,61 @@ test("reading IIgs CLEARINT drops the latched CPU IRQ line", () => {
   } finally {
     if (previousCpu === undefined) delete (globalThis as any).cpu
     else (globalThis as any).cpu = previousCpu
+    iigsClearInterrupts()
+    doSetRom("APPLE2EE")
+    memoryReset()
+  }
+})
+
+// $C046 INTFLAG follows the Apple IIgs Hardware Reference / MAME apple2gs:
+// bit0 = IRQ asserted, bit3 = VBL latched, bit4 = quarter-second latched,
+// bit5 = AN3, bit7 = mouse button 0 down. Bit7 is NOT the interrupt level.
+// A software reboot (GS/OS Quit / Quit to PRODOS, which jumps via JMP ($FFFC))
+// can enter the ROM boot check at FF:71A0/FF:8555 with GS/OS's VBL enable left
+// in INTEN and a VBL pending; the ROM branches on bit7 to enter its diagnostic
+// self-test ("System Bad: FFFF0000" plus the 10000-toggle alarm). With mouse
+// button up, bit7 must stay clear even though the IRQ is asserted.
+test("IIgs INTFLAG reports IRQ/mouse/AN3 state and keeps bit 7 clear for a pending VBL", () => {
+  setIsTesting()
+  memoryReset()
+  resetSoftSwitches()
+  doSetRom("APPLE2GS")
+  try {
+    iigsClearInterrupts()
+    iigsADB.setMouseButton(0, false)
+    memSet(0xC041, 0x08)
+    iigsSignalVbl()
+    iigsSignalQuarterSecond()
+    expect(iigsInterruptPending()).toBe(true)
+
+    let intflag = memGet(0xC046)
+    expect(intflag & 0x08).toBe(0x08) // VBL occurred, latched even when enabled
+    expect(intflag & 0x10).toBe(0x10) // quarter-second occurred
+    expect(intflag & 0x01).toBe(0x01) // IRQ asserted
+    expect(intflag & 0x80).toBe(0) // mouse button up: bit7 must NOT mirror the IRQ
+
+    // Holding mouse button 0 sets bit7; releasing clears it.
+    iigsADB.setMouseButton(0, true)
+    expect(memGet(0xC046) & 0x80).toBe(0x80)
+    iigsADB.setMouseButton(0, false)
+    expect(memGet(0xC046) & 0x80).toBe(0)
+
+    // AN3 status mirrors the DHIRES/AN3 switch: high when $C05F selected
+    // AN3 ON / DHIRES OFF, low when $C05E selected DHIRES ON / AN3 OFF.
+    SWITCHES.DHIRES.isSet = false
+    expect(memGet(0xC046) & 0x20).toBe(0x20)
+    SWITCHES.DHIRES.isSet = true
+    expect(memGet(0xC046) & 0x20).toBe(0)
+
+    // Clearing the enables drops IRQASSERTED but not the latched VBL/QTR flags.
+    memSet(0xC041, 0)
+    intflag = memGet(0xC046)
+    expect(intflag & 0x01).toBe(0)
+    expect(intflag & 0x08).toBe(0x08)
+    expect(intflag & 0x10).toBe(0x10)
+    expect(iigsInterruptPending()).toBe(false)
+  } finally {
+    iigsADB.setMouseButton(0, false)
     iigsClearInterrupts()
     doSetRom("APPLE2EE")
     memoryReset()
