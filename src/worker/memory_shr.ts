@@ -814,14 +814,22 @@ export const noteLateShrStore = (cpuOffset: number, data: number): void => {
     // its cloud layer erases behind the beam, and a zero there would wipe the
     // band the beam already captured. Plane erasures land on the old plane
     // pixels, never on cloud bytes, so they still clear as usual.
-    // Opaque mask bytes (0xFF) come from the mask pass, which erases the old
-    // cloud band behind the beam before drawing the sprites' own pixels.
-    // Folding that erase into the displayed frame would wipe the clouds the
-    // beam already captured; the redraw still lands in the raw window, so the
-    // next pass picks up the sprite pixels.
+    //
+    // Opaque mask bytes (0xFF) are different. TimePilot GS redraws the next
+    // frame's clouds and aircraft during VBL (before the beam reaches their
+    // rows), and then its mask pass runs late in the field behind the beam,
+    // writing 0xFF over the old cloud/sprite pixels for the next refresh. A
+    // real VGC has already latched the current line at scan time, so this
+    // behind-beam mask cannot retroactively erase what the current frame shows:
+    // the old pixels stay until the next refresh, which scans the erased bytes.
+    // Folding the late 0xFF into shrBeamFrame wiped the captured clouds AND the
+    // enemy planes for a frame, which is the flicker; keeping the late mask out
+    // of the displayed frame keeps both stable. This stays scoped to the
+    // cloud-layer game: elsewhere opaque bytes are ordinary sprite pixels or
+    // erasers and still fold, and zero erases keep their cloud-byte exception.
     if (isIigsCloudLayerActive() &&
         !(shrBeamFrame[0x7d00 + row] & 0x80) &&
-        hasTimepilotCloudPixel(captured) && (data === 0 || data === 0xff)) {
+        (data === 0xff || (data === 0 && hasTimepilotCloudPixel(captured)))) {
       return
     }
     // A zero clears only a byte that a late nonzero painted; a zero landing on

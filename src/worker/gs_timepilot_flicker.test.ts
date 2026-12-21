@@ -73,6 +73,33 @@ const planePixels = (shr: Uint8Array): number => {
   return count
 }
 
+// Palette nibbles 2-8 are TimePilot's aircraft/player sprites (1 and 9 are the
+// cloud/white/gray layer). Counted over the playfield (rows 0-199, the first 105
+// bytes = the left game area, excluding the HUD panel), this drops when a whole
+// enemy plane disappears from the displayed frame.
+const spritePixels = (shr: Uint8Array): number => {
+  let count = 0
+  for (let y = 0; y < 200; y++) {
+    for (let x = 0; x < 105; x++) {
+      const b = shr[y * 160 + x]
+      for (const n of [b >> 4, b & 15]) if (n >= 2 && n <= 8) count++
+    }
+  }
+  return count
+}
+
+// A flicker is a one-or-two frame drop against both neighbours: the mask pass
+// behind the beam wiped the captured planes, so the counter fell to near zero
+// and jumped straight back on the next frame.
+const spriteDips = (rows: number[]): number => {
+  let dips = 0
+  for (let i = 1; i < rows.length - 1; i++) {
+    const base = (rows[i - 1] + rows[i + 1]) / 2
+    if (base >= 20 && rows[i] < base * 0.35) dips++
+  }
+  return dips
+}
+
 testWithFixtures(TIMEPILOT)("timepilot: the beam-captured picture keeps the cloud layer", () => {
   jest.useFakeTimers()
   setIsTesting()
@@ -88,6 +115,7 @@ testWithFixtures(TIMEPILOT)("timepilot: the beam-captured picture keeps the clou
   const snapshot: number[] = []
   const shownPlane: number[] = []
   const rawPlane: number[] = []
+  const shownSprite: number[] = []
   let framesDiffering = 0
   for (let f = 0; f < PLAY_START + SAMPLES; f++) {
     // Hold the thrust key in bursts so the scene scrolls and the bands repaint.
@@ -106,6 +134,7 @@ testWithFixtures(TIMEPILOT)("timepilot: the beam-captured picture keeps the clou
     snapshot.push(cloudRows(raw))
     shownPlane.push(planePixels(shown))
     rawPlane.push(planePixels(raw))
+    shownSprite.push(spritePixels(shown))
     let differs = false
     for (let i = 0; i < 0x8000; i++) {
       if (shown[i] !== raw[i]) {
@@ -139,4 +168,11 @@ testWithFixtures(TIMEPILOT)("timepilot: the beam-captured picture keeps the clou
   expect(shownPlane.filter((n) => n === 0).length)
     .toBeLessThan(rawPlane.filter((n) => n === 0).length)
   expect(stats(shownPlane).mean).toBeGreaterThan(stats(rawPlane).mean)
+  // No whole-frame plane dropout either: TimePilot's mask pass runs behind the
+  // beam and paints 0xFF over the old cloud/aircraft pixels for the next refresh.
+  // Folding that late mask into the displayed frame wiped the captured aircraft
+  // and clouds for one or two frames (the flicker, measured 29 sprite dips over
+  // 1000 frames before the fix). Keeping the late TimePilot mask out of the
+  // displayed frame leaves the beam-captured picture stable: 0 dips here.
+  expect(spriteDips(shownSprite)).toBeLessThanOrEqual(1)
 }, 900000)

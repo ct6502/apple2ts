@@ -111,12 +111,15 @@ test("a late zero over an untouched TimePilot cloud is the cloud erase", () => {
   expect(getShrDisplayed()[0]).toBe(0x01)
 })
 
-test("a late opaque mask preserves a captured TimePilot cloud but clears a plane pixel", () => {
+test("a late opaque mask leaves captured TimePilot cloud and plane pixels alone for this frame", () => {
   resetShr()
   setIigsCloudLayerFilename("timepilot_gs_v1.6.po")
 
-  // The mask pass runs behind the beam with opaque background bytes (0xFF).
-  // On a cloud byte it must not wipe the band the beam already captured.
+  // TimePilot's mask pass runs behind the beam with opaque background bytes
+  // (0xFF) to erase old clouds and aircraft for the *next* refresh. The VGC
+  // already latched the current line, so a mask landing behind the beam must
+  // not retroactively wipe either the captured cloud or the captured plane
+  // pixel; folding it made the clouds and enemy planes flicker for one frame.
   megaIIAux[iigsAuxLinearToPhys(0x2000)] = 0x01
   megaIIAux[iigsAuxLinearToPhys(0x2001)] = 0x55
   captureShrBeamLine(0)
@@ -125,11 +128,10 @@ test("a late opaque mask preserves a captured TimePilot cloud but clears a plane
   memSet24(0x012000, 0xff)
   expect(getShrDisplayed()[0]).toBe(0x01)
 
-  // The same mask byte over an old plane pixel is the sprite erase and has to
-  // replace it, or the previous frame's aircraft body trails behind the new one.
+  // The same mask byte over an old plane pixel belongs to the next refresh too.
   memSet24(0x012001, 0xff)
   expect(getShrDisplayed()[0]).toBe(0x01)
-  expect(getShrDisplayed()[1]).toBe(0xff)
+  expect(getShrDisplayed()[1]).toBe(0x55)
 
   // Its coloured redraw still paints over the captured cloud.
   memSet24(0x012000, 0x66)
