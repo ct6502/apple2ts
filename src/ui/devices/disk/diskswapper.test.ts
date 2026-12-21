@@ -98,6 +98,72 @@ describe("disk swapper standby groups", () => {
     expect(units[2].data.length).toBe(0)   // live mirror, not a 32 MB copy
   })
 
+  // Switching titles resets the bays in the UI, while the worker may still have
+  // drive-status updates from the old disk in flight (WITA2GS boot keeps reading
+  // its units). Those stale snapshots must not resurrect the old media: if they
+  // restore drive 2's old filename, the next title's S7,D2 load looks like a
+  // drive-2 media swap and publishes a mirror on unit 3. The Finder then sees
+  // the same volume on unit 2 and on the A2TS3 unit and asks to rename one of two
+  // disks named ULTIMA6.
+  test("stale worker drive-status updates cannot resurrect media after switching titles", () => {
+    resetAllDiskDrives()
+    mount(0, "A_Boot.po", 1)
+    mount(1, "B_Action Games.hdv", 2)
+    setStandbyDisks(1, [
+      standby(1, "B_Action Games.hdv", 2),
+      standby(1, "C_Adventure and Sim Games.hdv", 3),
+    ])
+
+    resetAllDiskDrives()   // the title switch clears every bay first
+    expect(handleGetDriveProps(0).filename).toBe("")
+    expect(handleGetDriveProps(1).filename).toBe("")
+
+    // Status-only snapshots sent by the worker before the reset arrive late.
+    const stale0 = {
+      ...handleGetDriveProps(0),
+      filename: "A_Boot.po",
+      diskData: new Uint8Array(16).fill(1),
+      lastLocalFileWriteTime: 99,
+    }
+    const stale1 = {
+      ...handleGetDriveProps(1),
+      filename: "B_Action Games.hdv",
+      diskData: new Uint8Array(16).fill(2),
+      lastLocalFileWriteTime: 99,
+    }
+    doSetUIDriveProps(stale0, false, true)
+    doSetUIDriveProps(stale1, false, true)
+    expect(handleGetDriveProps(0).filename).toBe("")
+    expect(handleGetDriveProps(1).filename).toBe("")
+
+    mockPassSetSmartPortExtraUnits.mockClear()
+    mount(0, "SystemDisk.po", 3)
+    mount(1, "ultima6.po", 4)
+    const units = mockPassSetSmartPortExtraUnits.mock.calls.at(-1)?.[0] as Array<{
+      unit: number, filename: string, data: Uint8Array, mirrorOfUnit?: number
+    }>
+    expect(units).toEqual([])   // no duplicate mirror unit 3 for ULTIMA6
+  })
+
+  test("a worker status update for the current media still applies", () => {
+    resetAllDiskDrives()
+    mount(1, "B.hdv", 2)
+    doSetUIDriveProps({ ...handleGetDriveProps(1), motorRunning: true }, false, true)
+    expect(handleGetDriveProps(1).filename).toBe("B.hdv")
+    expect(handleGetDriveProps(1).motorRunning).toBe(true)
+  })
+
+  test("a forced worker snapshot may replace the UI media (save-state restore)", () => {
+    resetAllDiskDrives()
+    doSetUIDriveProps({
+      ...handleGetDriveProps(0),
+      filename: "Saved.hdv",
+      diskData: new Uint8Array(16).fill(7),
+      lastLocalFileWriteTime: 42,
+    }, true, true)
+    expect(handleGetDriveProps(0).filename).toBe("Saved.hdv")
+  })
+
   test("every drive bay, slot 5 included, keeps its own group", () => {
     for (let index = 0; index < MAX_DRIVES; index++) {
       mount(index, `A${index}.2mg`, index)

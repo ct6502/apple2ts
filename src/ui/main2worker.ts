@@ -788,9 +788,9 @@ export const doOnMessage = (e: MessageEvent): {speed: number, helptext: string} 
     case MSG_WORKER.DRIVE_PROPS: {
       const payload = e.data.payload as DriveProps | {props: DriveProps, replaceDiskData: boolean}
       if ("props" in payload) {
-        doSetUIDriveProps(payload.props, payload.replaceDiskData)
+        doSetUIDriveProps(payload.props, payload.replaceDiskData, true)
       } else {
-        doSetUIDriveProps(payload)
+        doSetUIDriveProps(payload, false, true)
       }
       return {speed: machineState.cpuSpeed, helptext: ""}
     }

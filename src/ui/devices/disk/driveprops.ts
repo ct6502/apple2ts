@@ -129,7 +129,21 @@ export const handleGetFilename = (index: number) => {
   return null
 }
 
-export const doSetUIDriveProps = (props: DriveProps, replaceDiskData = false) => {
+export const doSetUIDriveProps = (props: DriveProps, replaceDiskData = false, fromWorker = false) => {
+  const current = driveProps[props.index]
+  // Worker drive-status updates (motor, spindle, block readout) are sent from
+  // `passDriveData()` while media is being accessed, and the browser delivers
+  // them asynchronously. Switching titles resets the drives in the UI, then
+  // loads the new title's disks; a status message from the old disk can arrive
+  // in between and resurrect the previous filename. That made loading the new
+  // S7,D2 image look like a drive-2 media swap, which published a duplicate
+  // mirror unit (e.g. ULTIMA6 on both unit 2 and the A2TS3 extra unit, so the
+  // Finder saw two disks with the same name). Status-only snapshots must never
+  // replace the UI's media; a forced snapshot (`replaceDiskData`, used by
+  // mounts and save-state restore) may.
+  if (fromWorker && !replaceDiskData && current && props.filename !== current.filename) {
+    return
+  }
   // If the UI has loaded a disk more recently than a stale empty worker update, ignore the empty update
   if (props.filename === "" && driveProps[props.index].filename !== "") {
     if (driveProps[props.index].lastLocalFileWriteTime > props.lastLocalFileWriteTime) {
