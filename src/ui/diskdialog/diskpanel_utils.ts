@@ -30,10 +30,10 @@ export enum TAB_INDEX {
 }
 
 export const diskCollectionSortOptions: Array<{ value: DiskCollectionSortMode; label: string }> = [
-  { value: "name-asc", label: i18n.t("collection.sort.nameAscending") },
-  { value: "name-desc", label: i18n.t("collection.sort.nameDescending") },
-  { value: "date-newest", label: i18n.t("collection.sort.newest") },
-  { value: "date-oldest", label: i18n.t("collection.sort.oldest") },
+  { value: "name-asc", get label() { return i18n.t("collection.sort.nameAscending") } },
+  { value: "name-desc", get label() { return i18n.t("collection.sort.nameDescending") } },
+  { value: "date-newest", get label() { return i18n.t("collection.sort.newest") } },
+  { value: "date-oldest", get label() { return i18n.t("collection.sort.oldest") } },
 ]
 
 const defaultDiskCollectionSortModeByTab: Record<number, DiskCollectionSortMode> = {

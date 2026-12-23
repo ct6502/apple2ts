@@ -155,5 +155,15 @@ export const newReleases: DiskCollectionItem[] = [
     detailsUrl: "https://anomixer.github.io/alter-ego/",
     params: "slot2=vera&tab=vera&theme=dark",
     fileSize: 819200
+  },
+  {
+    type: "new",
+    title: "anomixer's BEVERAGE (VERA)",
+    lastUpdated: new Date("12/23/2026"),
+    imageUrl: "disks/beverage.png",
+    diskUrl: "https://github.com/anomixer/beverage/releases/latest/download/BEVERAGE.hdv.zip",
+    detailsUrl: "https://anomixer.github.io/beverage/",
+    params: "slot2=vera&tab=vera&slot5=mouse",
+    fileSize: 33553920
   }
 ]
