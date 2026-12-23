@@ -39,8 +39,9 @@ jest.mock("./screenshot_utils", () => ({
 }))
 
 import { RUN_MODE } from "../../common/utility"
+import { i18n } from "../../i18n"
 import { apple2gtsCollection } from "../devices/disk/apple2gtscollection"
-import { createHdv, DISK_COLLECTION_ITEM_TYPE, getExportBadgeInfo, getExportFilename, getMultiDiskConfigFromItem, hasMultipleDisks, getPrimaryDiskUrl, loadDisk, loadDiskIntoDrive } from "./diskpanel_utils"
+import { createHdv, DISK_COLLECTION_ITEM_TYPE, diskCollectionSortOptions, getExportBadgeInfo, getExportFilename, getMultiDiskConfigFromItem, hasMultipleDisks, getPrimaryDiskUrl, loadDisk, loadDiskIntoDrive } from "./diskpanel_utils"
 
 describe("getExportFilename", () => {
   const buffer = new Uint8Array(819200)
@@ -453,5 +454,18 @@ describe("getExportBadgeInfo", () => {
     [{ ...disk, vtocType: "prodos" }, "exportable", "This disk can be exported"],
   ])("returns localized export status", (item, state, title) => {
     expect(getExportBadgeInfo(item as DiskCollectionItem)).toEqual({ state, title })
+  })
+})
+
+describe("diskCollectionSortOptions", () => {
+  test("evaluates labels dynamically when locale changes", () => {
+    const spy = jest.spyOn(i18n, "t")
+    spy.mockImplementation((key: string) => (key === "collection.sort.newest" ? "最新" : key))
+    expect(diskCollectionSortOptions.find((o) => o.value === "date-newest")?.label).toBe("最新")
+
+    spy.mockImplementation((key: string) => (key === "collection.sort.newest" ? "New" : key))
+    expect(diskCollectionSortOptions.find((o) => o.value === "date-newest")?.label).toBe("New")
+
+    spy.mockRestore()
   })
 })
