@@ -89,7 +89,10 @@ const decodeWozFlux = (driveState: DriveState, diskData: Uint8Array): boolean =>
     }
     return false
   }
-  if (diskData[21] !== 1) return ignore("flux tracks on a 3.5\" disk cannot be played")
+  const diskType = diskData[21]
+  if (diskType !== 1 && diskType !== 2 && diskType !== 3) {
+    return ignore(`flux tracks on disk type ${diskType} cannot be played`)
+  }
   const chunk = 512 * ((diskData[67] << 8) + diskData[66])
   const id = String.fromCharCode(diskData[chunk], diskData[chunk + 1], diskData[chunk + 2], diskData[chunk + 3])
   if (chunk + 8 + 160 > diskData.length || id !== "FLUX") return ignore("no FLUX chunk at its INFO block")

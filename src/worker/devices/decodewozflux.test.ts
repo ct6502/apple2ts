@@ -34,6 +34,25 @@ test("FLUX parse: a WOZ 2.1 flux track becomes a read-only flux track", () => {
   expect(ds.fluxLoopCycles[8]).toBe(ds.fluxRevCycles[8])
 })
 
+test("FLUX parse: a WOZ 2.1 3.5-inch flux track is playable", () => {
+  const flux = encodeFlux(Array(1000).fill(16))
+  const woz = wozWithFlux(flux, 1)
+  woz[21] = 2       // 3.5" WOZ disk type
+  woz[59] = 16      // 2 us nominal cell
+  const ds = emptyFloppy("dungeon.woz")
+  const data = decodeDiskData(ds, woz)
+  expect(data.length).toBe(woz.length)
+  expect(ds.is35).toBe(true)
+  expect(ds.optimalTiming).toBe(16)
+  expect(ds.fluxKind).toBe(FLUX_KIND.WOZ)
+  expect(ds.fluxPsPerTick).toBe(125000)
+  expect(ds.isWriteProtected).toBe(true)
+  expect(isFluxTrack(ds, 1)).toBe(true)
+  expect(ds.fluxLapEnd[1] - ds.fluxLapStart[1]).toBe(flux.length)
+  expect(ds.fluxRevCycles[1]).toBeCloseTo(fluxTicksToCycles(1000 * 16, 125000), 6)
+  expect(ds.fluxLoopCycles[1]).toBe(ds.fluxRevCycles[1])
+})
+
 test("INFO v2 with stray bytes at 66-69 is not flux", () => {
   const woz = wozWithFlux(encodeFlux(Array(100).fill(32)), 8)
   woz[20] = 2
@@ -61,7 +80,6 @@ test("a bad FLUX chunk is ignored and the file plays its TMAP", () => {
     ["no FLUX id", w => { w[512 * (w[66] | (w[67] << 8))] = 0x58 }],
     ["empty track", w => { const t = 256 + 800; w[t + 4] = w[t + 5] = w[t + 6] = w[t + 7] = 0 }],
     ["past the end", w => { const t = 256 + 800; w[t + 6] = 0x7F }],
-    ["3.5 inch", w => { w[21] = 2 }],
     ["TRKS index past the table", w => { w[512 * (w[66] | (w[67] << 8)) + 8 + 8] = 160 }],
     ["no flux time", w => {
       const t = 256 + 800
@@ -79,8 +97,8 @@ test("a bad FLUX chunk is ignored and the file plays its TMAP", () => {
   flux[flux.length - 1] = 255
   playsTmap(wozWithFlux(flux, 8))
   expect(errors).not.toHaveBeenCalled()
-  expect(warnings).toHaveBeenCalledTimes(7)
-  expect(String(warnings.mock.calls[6][0])).toMatch(/FLUX chunk ignored \(.*ends inside an interval\), using TMAP/)
+  expect(warnings).toHaveBeenCalledTimes(6)
+  expect(String(warnings.mock.calls[5][0])).toMatch(/FLUX chunk ignored \(.*ends inside an interval\), using TMAP/)
 })
 
 test("a FLUX map with no tracks is not flux", () => {

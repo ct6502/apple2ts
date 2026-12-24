@@ -200,7 +200,8 @@ export const iigsWriteDiskControlPort = (value: number) => {
   if (iwmEnable35) {
     const drive = IWM_FLOPPY_BASE[5] + iwmDriveSelect
     const cycles = iigsDiskBitCellCycles35(drive)
-    iwmAdvance35(drive, iwmFloppySpinning(drive, iwmEnblAsserted()), cycles)
+    iwmAdvance35(drive, iwmFloppySpinning(drive, iwmEnblAsserted()), cycles,
+      (iwmMode & 1) !== 0)
     iwmSettleWriteBurst35(cycles)
   }
   iwmDiskRegister = value
