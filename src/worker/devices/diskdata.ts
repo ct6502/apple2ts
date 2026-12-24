@@ -6,7 +6,7 @@ import { setSlotDriver, setSlotIOCallback } from "../memory"
 import { disk2driver } from "../roms/slot_disk2_cx00"
 import { registerSlotCardState } from "./slot_card_state"
 import { spliceFloppy35Track } from "./floppy35"
-import { fluxAdvance, fluxAngle, fluxLand, isFluxTrack } from "./fluxtrack"
+import { fluxAdvance, fluxAngle, fluxLand, fluxTicksToCycles, isFluxTrack } from "./fluxtrack"
 
 let motorOffTimeout: NodeJS.Timeout | number = 0
 // CPU-cycle deadline for the motor-off delay, and the drive it applies to.
@@ -1200,16 +1200,37 @@ const moveHead35 = (ds: DriveState, newQuarterTrack: number) => {
   const oldQuarterTrack = ds.quarterTrack
   const oldBits = ds.trackNbits[oldQuarterTrack] || 0
   const newBits = ds.trackNbits[newQuarterTrack] || 0
+  const oldFlux = isFluxTrack(ds, oldQuarterTrack)
+  const newFlux = isFluxTrack(ds, newQuarterTrack)
+  const dd = getDriveBitstreamByIndex(ds.index)
+  // Keep the revolution fraction when the units change, as gssquared's
+  // Floppy_woz::update_track_ptr does: a bitstream track measures the head in
+  // bit cells, a flux track in ticks.
+  let fraction = 0
+  if (oldFlux) {
+    fraction = fluxAngle(ds, oldQuarterTrack)
+  } else if (oldBits > 0) {
+    fraction = (ds.trackLocation % oldBits) / oldBits
+  }
   ds.prevQuarterTrack = oldQuarterTrack
   ds.quarterTrack = newQuarterTrack
   // The head is over a different track now; bit phase carried from the old one
-  // is meaningless (and the new track can hold a different number of cells).
+  // is meaningless for the bitstream path.
   ds.headRemainder35 = 0
   ds.headPending35 = 0
-  if (oldBits > 0 && newBits > 0) {
+  if (newFlux) {
+    fluxLand(ds, dd, newQuarterTrack, fraction)
+    ds.trackLocation = 0
+  } else if (oldFlux) {
+    ds.trackLocation = newBits > 0 ? Math.floor(fraction * newBits) : 0
+  } else if (oldBits > 0 && newBits > 0) {
     ds.trackLocation = Math.floor(ds.trackLocation * (newBits / oldBits))
+  } else if (newBits > 0) {
+    ds.trackLocation = 0
   }
-  ds.trackLocation = newBits > 0 ? ds.trackLocation % newBits : 0
+  if (!newFlux) {
+    ds.trackLocation = newBits > 0 ? ds.trackLocation % newBits : 0
+  }
   fullRevolutionCount = 0
   // The drive panel shows the head position from `status`. For a 3.5" drive the
   // index counts track-sides (80 tracks x 2), not quarters of a 5.25" track.
@@ -1431,7 +1452,7 @@ export const iwmFloppySpinning = (driveIndex: number, enableLine: boolean) => {
 // Returns the elapsed cycles so the read-cadence sampler keeps seeing real
 // gap sizes.
 export const iwmAdvance35 = (
-  driveIndex: number, spinning: boolean, bitCycles: number,
+  driveIndex: number, spinning: boolean, bitCycles: number, latchMode = false,
 ) => {
   const now = s6502.cycleCount
   const ds = getDriveStateByIndex(driveIndex)
@@ -1456,6 +1477,38 @@ export const iwmAdvance35 = (
   ds.headCycle35 = now
   iwmAdvanceCycles35 = elapsed
   if (elapsed <= 0) return 0
+  // A WOZ 2.1 FLUX track advances on its own timed clock, not a fixed number
+  // of cells per cycle. bitCycles is the CPU span of one nominal cell
+  // (optimalTiming/8 ticks), so the flux engine's canonical tick-to-cycle
+  // ratio scales with the machine's current cell span (faithful speed mode or
+  // media turbo). The emitted cells go straight through the 3.5" LSS; keep
+  // only the newest 32 so a long idle gap cannot replay an entire revolution.
+  if (isFluxTrack(ds, ds.quarterTrack)) {
+    const dd = getDriveBitstreamByIndex(driveIndex)
+    const nominal = ds.optimalTiming || 16
+    const actualCyclesPerTick = bitCycles / nominal
+    const fluxCyclesPerTick = fluxTicksToCycles(1, ds.fluxPsPerTick)
+    const fluxCycles = elapsed * fluxCyclesPerTick / actualCyclesPerTick
+    ds.headRemainder35 = 0
+    ds.headPending35 = 0
+    const newest: number[] = []
+    fluxAdvance(ds, dd, ds.quarterTrack, fluxCycles, (bit) => {
+      newest.push(bit)
+      if (newest.length > 32) newest.shift()
+    })
+    for (const bit of newest) {
+      if (latchMode) {
+        internalDataRegister35 = ((internalDataRegister35 << 1) | bit) & 0xFF
+        if (internalDataRegister35 & 0x80) {
+          dataRegister35 = internalDataRegister35
+          internalDataRegister35 = 0
+        }
+      } else {
+        dataRegister35 = ((dataRegister35 << 1) | bit) & 0xFF
+      }
+    }
+    return elapsed
+  }
   ds.headRemainder35 += elapsed
   const bits = Math.floor(ds.headRemainder35 / bitCycles)
   if (bits > 0) {
@@ -1548,6 +1601,12 @@ export const iwmReadDataRegister = (
     iwmFlushWrites35(driveIndex)
     if (ds.hardDrive || dd.length === 0) return 0
     if (enabled) {
+      if (isFluxTrack(ds, ds.quarterTrack)) {
+        const byte = dataRegister35
+        if (latchMode) dataRegister35 = 0
+        sampleIwmRead(ds, iwmAdvanceCycles35)
+        return byte
+      }
       const byte = latchMode ? getNextByte35(ds, dd) : getNextByte35Shift(ds, dd)
       sampleIwmRead(ds, iwmAdvanceCycles35)
       return byte

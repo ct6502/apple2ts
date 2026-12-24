@@ -27,6 +27,11 @@ export const FLUX_CPU_HZ = 17030 / 16.6881e-3
 // The drive's bit cell, 4 us, in cycles of that clock.
 export const FLUX_CELL_CYCLES = 4e-6 * FLUX_CPU_HZ
 
+// The nominal cell of the track: 2 us (optimalTiming 16) on the 3.5" media,
+// 4 us (32) on the 5.25" media. The 3.5" Sony drive has its own cell timing.
+const fluxCellCycles = (ds: DriveState) =>
+  ds.is35 ? FLUX_CELL_CYCLES * ((ds.optimalTiming || 16) / 32) : FLUX_CELL_CYCLES
+
 const CYCLES_PER_PS = FLUX_CPU_HZ / 1e12
 
 // Convert a tick total to cycles. We always convert a running total, never a
@@ -115,7 +120,10 @@ const nextInterval = (ds: DriveState, dd: Uint8Array, qtrtrack: number) => {
     sum += value
   }
   ds.fluxTicks += sum
-  if (!fluxLanding && fluxIsMarginal(sum * ds.fluxPsPerTick)) {
+  // The marginal-interval jitter models the Disk II's analog decode lines
+  // (6/10/14 us). The Sony 3.5" drive has no such lines, so its flux plays
+  // exactly as captured.
+  if (!fluxLanding && !ds.is35 && fluxIsMarginal(sum * ds.fluxPsPerTick)) {
     fluxCarry[ds.index] = fluxCarryOf(ds) +
       fluxJitterAt(ds.fluxByte, fluxPassOf(ds)) * FLUX_JITTER_STEP_PS
   }
@@ -123,7 +131,7 @@ const nextInterval = (ds: DriveState, dd: Uint8Array, qtrtrack: number) => {
   ds.fluxIntervalStart = ds.fluxIntervalEnd
   ds.fluxIntervalLength = intervalEnd - ds.fluxIntervalEnd
   ds.fluxIntervalEnd = intervalEnd
-  ds.fluxBitsInInterval = Math.max(1, Math.round(ds.fluxIntervalLength / FLUX_CELL_CYCLES))
+  ds.fluxBitsInInterval = Math.max(1, Math.round(ds.fluxIntervalLength / fluxCellCycles(ds)))
   ds.fluxBitIndex = 0
 }
 

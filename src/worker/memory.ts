@@ -1474,7 +1474,8 @@ const memGetSoftSwitch = (addr: number): number => {
     // status or mode access still lets the disc rotate under the head.
     if (iwmEnable35) {
       iwmAdvance35(iwmDriveIndex,
-        iwmFloppySpinning(iwmDriveIndex, iwmEnblAsserted()), iigsDiskBitCellCycles35(iwmDriveIndex))
+        iwmFloppySpinning(iwmDriveIndex, iwmEnblAsserted()), iigsDiskBitCellCycles35(iwmDriveIndex),
+        (iwmMode & 1) !== 0)
       // Slot-5 turbo pacer signal: a mounted, spinning 3.5" bay being polled
       // through the data ($C0EC) or handshake ($C0ED) register means the guest is
       // waiting on the media clock, not on its own work. Status/head-step
@@ -1916,7 +1917,8 @@ const memSetSoftSwitch = (addr: number, value: number) => {
             const settleDrive = IWM_FLOPPY_BASE[5] + iwmDriveSelect
             const settleCycles = iigsDiskBitCellCycles35(settleDrive)
             iwmAdvance35(settleDrive,
-                iwmFloppySpinning(settleDrive, iwmEnblAsserted()), settleCycles)
+                iwmFloppySpinning(settleDrive, iwmEnblAsserted()), settleCycles,
+                (iwmMode & 1) !== 0)
             iwmSettleWriteBurst35(settleCycles)
         }
         switch (reg) {
